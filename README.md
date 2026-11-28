@@ -75,3 +75,16 @@ If PowerShell refuses `npm` ("running scripts is disabled"), use `npm.cmd run de
 
 Real data: match results in `src/lib/match-results.ts`. Demo data (fictional): `src/lib/demo-data.ts`.
 Ranking logic: `src/lib/leaderboard.ts`. Form rules: `src/lib/registration.ts`.
+
+## Deploy (Vercel)
+
+1. Create an empty **private** GitHub repository named `arzyfa-fc` (no README, .gitignore, or license).
+2. Push this project: `git remote add origin <repo-url>` then `git push -u origin master`.
+   Git Credential Manager will open a browser window to sign in to GitHub.
+3. On vercel.com: sign up with GitHub → **Add New… → Project** → import `arzyfa-fc`.
+4. In **Environment Variables**, add:
+   - `NEXT_PUBLIC_ADMIN_WHATSAPP_NUMBER` = the admin number (format `628…`)
+   - `SITE_PUBLIC` = leave empty during preview (hidden from Google); set `true` at launch
+5. Click **Deploy**. Every later `git push` redeploys automatically.
+
+`.env.local` is never uploaded, so environment variables must be entered on Vercel manually.
