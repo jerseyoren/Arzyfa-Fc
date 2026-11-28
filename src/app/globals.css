@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+/*
+ * ARZYFA FC design system
+ * Base: Jerseyoren system (near-black pitch, off-white paper, Anton + Archivo).
+ * Accent: Arzyfa orange taken from the official logo (#FF6600).
+ *
+ * Contrast rules (WCAG AA):
+ *   - Text on orange uses night (#0B0C0E), never white (white only reaches 2.9:1).
+ *   - Small orange text on paper uses brand-text (#C24E00).
+ *   - Gold (#FFB000) is only a logo color; don't use it for UI.
+ */
+@theme {
+  --color-brand: #ff6600;
+  --color-brand-hover: #e85d00;
+  --color-brand-text: #c24e00;
+
+  --color-night: #0b0c0e;
+  --color-night-2: #15171b;
+  --color-night-line: #2c3036;
+  --color-mute-dark: #a3a8b0;
+
+  --color-paper: #fafaf7;
+  --color-paper-2: #f1f1ec;
+  --color-paper-line: #e3e3dd;
+  --color-mute: #5b616b;
+
+  --animate-marquee-right: marquee-right 45s linear infinite;
+
+  @keyframes marquee-right {
+    from {
+      transform: translateX(-50%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-anton), Impact, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-night);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
