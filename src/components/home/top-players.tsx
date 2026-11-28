@@ -7,7 +7,7 @@ type RankedRow = LeaderboardRow & { rank: number };
 
 const stripDemo = (name: string) => name.replace(/\s*\(Demo\)$/, "");
 
-export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number }) {
+export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number | null }) {
   const [leader, ...rest] = rows;
 
   return (
@@ -15,7 +15,7 @@ export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number }) 
       <Container>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <Kicker onDark>Arzyfa player ranking · {year}</Kicker>
+            <Kicker onDark>Arzyfa player ranking{year ? ` · ${year}` : ""}</Kicker>
             <DisplayHeading className="mt-6 text-5xl sm:text-6xl">Pemain paling aktif</DisplayHeading>
             <p className="mt-4 max-w-xl text-mute-dark">
               Dihitung otomatis dari kehadiran yang dikonfirmasi admin di pertandingan yang sudah selesai.
@@ -26,7 +26,7 @@ export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number }) 
 
         {!leader ? (
           <p className="mt-12 border-y border-night-line py-12 text-center text-mute-dark">
-            Belum ada data kehadiran untuk tahun {year}.
+            Belum ada data kehadiran.
           </p>
         ) : (
           <div className="mt-14 grid gap-10 lg:grid-cols-[1fr_1.25fr] lg:gap-16">
@@ -68,7 +68,7 @@ export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number }) 
                   </li>
                 ))}
               </ol>
-              <ButtonLink href="/ranking" variant="outline-light" className="mt-8">
+              <ButtonLink href={year ? `/ranking/${year}` : "/ranking"} variant="outline-light" className="mt-8">
                 Ranking lengkap <ArrowIcon />
               </ButtonLink>
             </div>

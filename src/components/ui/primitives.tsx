@@ -49,6 +49,7 @@ const avatarSizes = {
   sm: "size-10 text-base",
   md: "size-14 text-xl",
   lg: "size-24 text-4xl",
+  xl: "size-32 rounded-2xl text-5xl",
 } as const;
 
 /** Player photo, falling back to initials when there's no photo. */

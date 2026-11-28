@@ -4,7 +4,7 @@ import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
 import { affiliates, ecosystem } from "@/lib/partners";
 import { siteConfig } from "@/lib/site-config";
 
-const clubFacts = [
+export const clubFacts = [
   { label: "Basis", value: siteConfig.city },
   { label: "Kompetisi yang diikuti", value: ecosystem.map((org) => org.name).join(", ") },
   { label: "Afiliasi", value: affiliates.map((org) => org.name).join(", ") },

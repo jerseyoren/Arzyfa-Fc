@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anton, Archivo } from "next/font/google";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { siteConfig } from "@/lib/site-config";
+import { isSitePublic, siteConfig } from "@/lib/site-config";
 import "./globals.css";
 
 const anton = Anton({
@@ -22,6 +22,8 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  // Until launch, the site must not appear on Google. Set SITE_PUBLIC=true when it goes public.
+  robots: isSitePublic() ? undefined : { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

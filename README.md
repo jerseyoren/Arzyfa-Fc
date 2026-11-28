@@ -57,7 +57,21 @@ If PowerShell refuses `npm` ("running scripts is disabled"), use `npm.cmd run de
 ## Development status
 
 - [x] Phase 1: Foundation, design system, homepage prototype
-- [ ] Phase 2: Public pages (registration, ranking, player profile, about)
+- [x] Phase 2: Public pages (registration + WhatsApp confirmation, ranking per year, player profile, club page). The form doesn't save data yet (Phase 4).
 - [ ] Phase 3: Admin dashboard
 - [ ] Phase 4: Supabase (database, auth, RLS, storage)
 - [ ] Phase 5: Functional testing
+
+## Public pages
+
+| URL | Contents |
+| --- | --- |
+| `/` | Homepage |
+| `/daftar` | Registration form (validated in the browser and again on the server) |
+| `/daftar/berhasil` | Confirmation + WhatsApp button to the admin (message includes the applicant's name) |
+| `/ranking`, `/ranking/[tahun]` | Arzyfa Player Ranking per year, computed from attendance |
+| `/pemain/[slug]` | Player profile (public data only) |
+| `/tentang` | Club page |
+
+Real data: match results in `src/lib/match-results.ts`. Demo data (fictional): `src/lib/demo-data.ts`.
+Ranking logic: `src/lib/leaderboard.ts`. Form rules: `src/lib/registration.ts`.

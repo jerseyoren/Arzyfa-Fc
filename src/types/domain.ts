@@ -65,3 +65,26 @@ export interface MatchResult {
 }
 
 export type MatchOutcome = "win" | "draw" | "loss";
+
+/** A match row as stored (mirrors the future `matches` table). */
+export interface MatchRecord {
+  id: string;
+  /** "YYYY-MM-DD" (WIB) */
+  matchDate: string;
+  opponentName: string;
+  venue: string;
+  status: MatchStatus;
+}
+
+/** Actual attendance confirmed by an admin (mirrors `match_attendance`). */
+export interface AttendanceRecord {
+  matchId: string;
+  playerId: string;
+  status: AttendanceStatus;
+}
+
+export interface ClubData {
+  players: PublicPlayer[];
+  matches: MatchRecord[];
+  attendance: AttendanceRecord[];
+}

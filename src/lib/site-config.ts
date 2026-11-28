@@ -32,3 +32,11 @@ export function getAdminWhatsAppNumber(): string | null {
   const raw = process.env.NEXT_PUBLIC_ADMIN_WHATSAPP_NUMBER?.replace(/\D/g, "");
   return raw && raw.length >= 8 ? raw : null;
 }
+
+/**
+ * Is the site public (allowed on Google)?
+ * Default: NO (preview). Set the environment variable SITE_PUBLIC=true at launch.
+ */
+export function isSitePublic(): boolean {
+  return process.env.SITE_PUBLIC === "true";
+}
