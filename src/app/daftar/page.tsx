@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RegistrationForm } from "@/components/registration/registration-form";
 import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Daftar Member",
@@ -33,10 +34,12 @@ export default function RegisterPage() {
 
       <section className="py-12 sm:py-16">
         <Container className="max-w-3xl">
-          <p className="mb-8 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong>Mode uji coba.</strong> Formulir ini sudah memeriksa semua isian, tapi data <strong>belum disimpan</strong>{" "}
-            karena database belum disambungkan.
-          </p>
+          {!isSupabaseConfigured() && (
+            <p className="mb-8 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <strong>Mode uji coba.</strong> Formulir ini sudah memeriksa semua isian, tapi data <strong>belum disimpan</strong>{" "}
+              karena database belum disambungkan.
+            </p>
+          )}
           <RegistrationForm />
         </Container>
       </section>

@@ -1,9 +1,10 @@
 "use server";
 
 import { detectImageType, validateRegistration, type FieldErrors } from "@/lib/registration";
+import { createPublicServerClient } from "@/lib/supabase/server";
 
 export type RegistrationResult =
-  | { status: "success"; applicantName: string; saved: false }
+  | { status: "success"; applicantName: string; saved: boolean }
   | { status: "error"; errors: FieldErrors; message?: string };
 
 const text = (formData: FormData, key: string) => {
@@ -11,12 +12,14 @@ const text = (formData: FormData, key: string) => {
   return typeof value === "string" ? value : "";
 };
 
+const extensionFor = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+
 /**
- * Server-side check for the registration form.
- * Never trust browser checks alone; everything is validated again here.
- *
- * STATUS: Supabase isn't connected yet (Phase 4), so the data is NOT saved.
- * Later: insert into `registrations` (status "pending") + upload the photo to Supabase Storage.
+ * Receives the registration form.
+ * 1) Checks EVERYTHING again on the server (browser checks can be bypassed).
+ * 2) Checks the photo's real contents.
+ * 3) Saves the photo to Supabase Storage (private folder) and the data to the `registrations` table, status "pending".
+ * If Supabase isn't configured, nothing is saved (trial mode).
  */
 export async function submitRegistration(formData: FormData): Promise<RegistrationResult> {
   const photoEntry = formData.get("photo");
@@ -37,15 +40,55 @@ export async function submitRegistration(formData: FormData): Promise<Registrati
   );
 
   // Check the photo's real contents, so a file renamed to .jpg doesn't get through
+  let photoType: keyof typeof extensionFor | null = null;
   if (photo && !errors.photo) {
-    const header = new Uint8Array(await photo.slice(0, 12).arrayBuffer());
-    if (!detectImageType(header)) errors.photo = "File foto tidak dikenali sebagai gambar JPG, PNG, atau WEBP.";
+    photoType = detectImageType(new Uint8Array(await photo.slice(0, 12).arrayBuffer()));
+    if (!photoType) errors.photo = "File foto tidak dikenali sebagai gambar JPG, PNG, atau WEBP.";
   }
 
-  if (!data || Object.keys(errors).length > 0) {
+  if (!data || !photo || !photoType || Object.keys(errors).length > 0) {
     return { status: "error", errors, message: "Periksa lagi isian yang ditandai." };
   }
 
-  // TODO Phase 4: save to Supabase. Until then nothing is saved.
-  return { status: "success", applicantName: data.fullName, saved: false };
+  const supabase = createPublicServerClient();
+  if (!supabase) {
+    // Trial mode: the database isn't connected yet
+    return { status: "success", applicantName: data.fullName, saved: false };
+  }
+
+  // 1) Upload the photo into the private folder. Its name is random, never from the user's file name.
+  const photoPath = `pending/${crypto.randomUUID()}.${extensionFor[photoType]}`;
+  const upload = await supabase.storage
+    .from("registration-photos")
+    .upload(photoPath, photo, { contentType: photoType, upsert: false });
+  if (upload.error) {
+    console.error("[registration] photo upload failed:", upload.error.message);
+    return { status: "error", errors: {}, message: "Foto gagal diunggah. Coba lagi beberapa saat lagi." };
+  }
+
+  // 2) Save the registration data (status "pending")
+  const insert = await supabase.from("registrations").insert({
+    full_name: data.fullName,
+    whatsapp: data.whatsapp,
+    birth_date: data.birthDate,
+    city: data.city,
+    position: data.position,
+    dominant_foot: data.dominantFoot,
+    reason: data.reason,
+    photo_path: photoPath,
+  });
+
+  if (insert.error) {
+    if (insert.error.code === "23505") {
+      return {
+        status: "error",
+        errors: { whatsapp: "Pendaftaran dengan nomor ini sudah kami terima dan sedang diproses admin." },
+        message: "Nomor WhatsApp ini sudah terdaftar dan menunggu persetujuan.",
+      };
+    }
+    console.error("[registration] insert failed:", insert.error.code, insert.error.message);
+    return { status: "error", errors: {}, message: "Pendaftaran gagal disimpan. Coba lagi beberapa saat lagi." };
+  }
+
+  return { status: "success", applicantName: data.fullName, saved: true };
 }

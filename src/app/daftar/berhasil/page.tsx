@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { RegistrationSuccess } from "@/components/registration/registration-success";
 import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
 import { getAdminWhatsAppNumber } from "@/lib/site-config";
+import { isSupabaseConfigured } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Pendaftaran terkirim",
@@ -24,10 +25,12 @@ export default function RegistrationSuccessPage() {
 
       <section className="py-12 sm:py-16">
         <Container className="max-w-3xl">
-          <p className="mb-8 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong>Mode uji coba.</strong> Isian sudah lolos pemeriksaan, tapi <strong>belum tersimpan</strong> karena database
-            belum disambungkan.
-          </p>
+          {!isSupabaseConfigured() && (
+            <p className="mb-8 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <strong>Mode uji coba.</strong> Isian sudah lolos pemeriksaan, tapi <strong>belum tersimpan</strong> karena database
+              belum disambungkan.
+            </p>
+          )}
           <RegistrationSuccess adminNumber={getAdminWhatsAppNumber()} />
         </Container>
       </section>
