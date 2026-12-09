@@ -8,15 +8,13 @@ import { Results } from "@/components/home/results";
 import { TopPlayers } from "@/components/home/top-players";
 import { PastPartners } from "@/components/sponsors/past-partners";
 import { SponsorMarquee } from "@/components/sponsors/sponsor-marquee";
-import { getDemoClubData, getDemoUpcomingMatches } from "@/lib/demo-data";
-import { computeLeaderboard, getRankingYears } from "@/lib/leaderboard";
-import { matchResults } from "@/lib/match-results";
+import { getLeaderboard, getRankingYears, getRecentResults, getUpcomingMatches } from "@/lib/data/public";
 
-export default function HomePage() {
-  const matches = getDemoUpcomingMatches();
-  const clubData = getDemoClubData();
-  const rankingYear = getRankingYears(clubData)[0] ?? null;
-  const topPlayers = rankingYear ? computeLeaderboard(rankingYear, clubData).slice(0, 5) : [];
+/** Homepage: all data comes from the database (cached, refreshed when an admin saves changes). */
+export default async function HomePage() {
+  const [matches, results, years] = await Promise.all([getUpcomingMatches(), getRecentResults(), getRankingYears()]);
+  const rankingYear = years[0] ?? null;
+  const topPlayers = rankingYear ? (await getLeaderboard(rankingYear)).slice(0, 5) : [];
 
   return (
     <>
@@ -24,9 +22,9 @@ export default function HomePage() {
       <SponsorMarquee />
       <PastPartners />
       <ClubIntro />
-      <Results results={matchResults} />
+      <Results results={results} />
       <Fixtures matches={matches} />
-      <TopPlayers rows={topPlayers} year={rankingYear} />
+      {topPlayers.length > 0 && <TopPlayers rows={topPlayers} year={rankingYear} />}
       <Ecosystem />
       <Gallery />
       <JoinCta />

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { RankingView } from "@/components/ranking/ranking-view";
-import { getDemoClubData } from "@/lib/demo-data";
-import { computeLeaderboard, getRankingYears } from "@/lib/leaderboard";
+import { getLeaderboard, getRankingYears } from "@/lib/data/public";
 
 export const metadata: Metadata = {
   title: "Arzyfa Player Ranking",
@@ -9,10 +8,9 @@ export const metadata: Metadata = {
 };
 
 /** /ranking shows the newest year that has data. */
-export default function RankingPage() {
-  const data = getDemoClubData();
-  const years = getRankingYears(data);
+export default async function RankingPage() {
+  const years = await getRankingYears();
   const year = years[0];
-
-  return <RankingView year={year ?? null} years={years} rows={year === undefined ? [] : computeLeaderboard(year, data)} />;
+  const rows = year === undefined ? [] : await getLeaderboard(year);
+  return <RankingView year={year ?? null} years={years} rows={rows} />;
 }

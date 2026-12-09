@@ -86,7 +86,7 @@ function ResultCard({ result }: { result: MatchResult }) {
   return (
     <article className="flex w-[82vw] max-w-[400px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-night-line bg-night-2 p-6 sm:w-[400px]">
       <div className="flex items-center justify-between gap-3 text-sm text-mute-dark">
-        <span>{result.competition ?? ""}</span>
+        <span>{result.competition ?? result.matchType ?? ""}</span>
         <span
           className={cn("inline-flex h-7 items-center rounded-full px-3 text-xs font-bold uppercase tracking-[0.12em]", outcomeStyles[outcome])}
         >

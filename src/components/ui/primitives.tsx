@@ -31,20 +31,6 @@ export function DisplayHeading({
   return <Tag className={cn("font-display uppercase leading-[0.92] tracking-[0.005em]", className)}>{children}</Tag>;
 }
 
-/** Marks sections that still use fictional demo data. */
-export function DemoTag({ onDark = false }: { onDark?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em]",
-        onDark ? "border-night-line text-mute-dark" : "border-paper-line text-mute",
-      )}
-    >
-      Data demo
-    </span>
-  );
-}
-
 const avatarSizes = {
   sm: "size-10 text-base",
   md: "size-14 text-xl",

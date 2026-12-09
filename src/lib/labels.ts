@@ -1,10 +1,16 @@
-import type { FootballPosition, MatchStatus, RegistrationStatus } from "@/types/domain";
+import type { FootballPosition, MatchStatus, MemberStatus, RegistrationStatus, DominantFoot } from "@/types/domain";
 
 export const positionLabels: Record<FootballPosition, string> = {
   GK: "Kiper",
   DEF: "Bek",
   MID: "Gelandang",
   FWD: "Penyerang",
+};
+
+export const footLabels: Record<DominantFoot, string> = {
+  kanan: "Kanan",
+  kiri: "Kiri",
+  "dua-duanya": "Dua-duanya",
 };
 
 export const matchStatusLabels: Record<MatchStatus, string> = {
@@ -16,7 +22,11 @@ export const matchStatusLabels: Record<MatchStatus, string> = {
 export const registrationStatusLabels: Record<RegistrationStatus, string> = {
   pending: "Menunggu",
   approved: "Disetujui",
-  active: "Aktif",
   rejected: "Ditolak",
+};
+
+export const memberStatusLabels: Record<MemberStatus, string> = {
+  approved: "Disetujui",
+  active: "Aktif",
   inactive: "Tidak aktif",
 };

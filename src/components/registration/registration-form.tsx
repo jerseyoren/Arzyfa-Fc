@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
-import { submitRegistration } from "@/app/daftar/actions";
+import { submitRegistration } from "@/app/(site)/daftar/actions";
 import { ArrowIcon, Button } from "@/components/ui/button";
 import {
   footOptions,

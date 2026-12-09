@@ -4,22 +4,22 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowIcon, ButtonLink } from "@/components/ui/button";
 import { PageHeaderSkeleton } from "@/components/ui/page-header-skeleton";
-import { Avatar, Container, DemoTag, DisplayHeading, Kicker } from "@/components/ui/primitives";
-import { getDemoClubData } from "@/lib/demo-data";
+import { Avatar, Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
+import { getPlayerBySlug, getPlayerHistory, getPublicPlayers } from "@/lib/data/public";
 import { positionLabels } from "@/lib/labels";
-import { findPlayerBySlug, getPlayerHistory } from "@/lib/leaderboard";
 import { formatLongDate } from "@/lib/utils";
 
-const stripDemo = (name: string) => name.replace(/\s*\(Demo\)$/, "");
 
-export function generateStaticParams() {
-  return getDemoClubData().players.map((player) => ({ slug: player.slug }));
+export async function generateStaticParams() {
+  const players = await getPublicPlayers();
+  // Next.js needs at least one value; an unknown name just shows the 404 page.
+  return players.length > 0 ? players.map((player) => ({ slug: player.slug })) : [{ slug: "belum-ada-pemain" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/pemain/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const player = findPlayerBySlug(slug, getDemoClubData());
-  return { title: player ? stripDemo(player.displayName) : "Pemain tidak ditemukan" };
+  const player = await getPlayerBySlug(slug);
+  return { title: player ? player.displayName : "Pemain tidak ditemukan" };
 }
 
 /**
@@ -37,11 +37,10 @@ export default function PlayerPage({ params }: PageProps<"/pemain/[slug]">) {
 
 async function PlayerProfile({ params }: { params: PageProps<"/pemain/[slug]">["params"] }) {
   const { slug } = await params;
-  const data = getDemoClubData();
-  const player = findPlayerBySlug(slug, data);
+  const player = await getPlayerBySlug(slug);
   if (!player) notFound();
 
-  const { seasons, recentMatches } = getPlayerHistory(player.id, data);
+  const { seasons, recentMatches } = await getPlayerHistory(player.id);
   const latest = seasons[0];
   const careerTotal = seasons.reduce((sum, season) => sum + season.total, 0);
 
@@ -53,7 +52,6 @@ async function PlayerProfile({ params }: { params: PageProps<"/pemain/[slug]">["
             <Link href="/ranking" className="text-sm text-mute-dark hover:text-paper">
               ← Ranking
             </Link>
-            <DemoTag onDark />
           </div>
 
           <div className="mt-10 flex flex-col gap-8 sm:flex-row sm:items-end">
@@ -61,7 +59,7 @@ async function PlayerProfile({ params }: { params: PageProps<"/pemain/[slug]">["
             <div>
               <Kicker onDark>{positionLabels[player.position]}</Kicker>
               <DisplayHeading as="h1" className="mt-4 text-6xl sm:text-7xl">
-                {stripDemo(player.displayName)}
+                {player.displayName}
               </DisplayHeading>
             </div>
           </div>

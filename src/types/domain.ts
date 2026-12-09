@@ -1,9 +1,10 @@
 /**
- * Core data types. They mirror the planned database tables
- * (Phase 4: Supabase), so the UI won't need to change later.
+ * Core data types, matching the Supabase tables (see supabase/migrations).
  */
 
-export type RegistrationStatus = "pending" | "approved" | "active" | "rejected" | "inactive";
+export type RegistrationStatus = "pending" | "approved" | "rejected";
+
+export type MemberStatus = "approved" | "active" | "inactive";
 
 export type MatchStatus = "upcoming" | "completed" | "cancelled";
 
@@ -17,21 +18,21 @@ export type DominantFoot = "kanan" | "kiri" | "dua-duanya";
 
 export type UserRole = "super_admin" | "admin" | "member";
 
+/** An upcoming match, shown on the public site. */
 export interface Match {
   id: string;
   opponentName: string;
   /** "YYYY-MM-DD" (WIB) */
   matchDate: string;
-  /** "HH:MM" (WIB) */
-  startTime: string;
-  endTime: string;
+  /** "HH:MM" (WIB), can be empty */
+  startTime?: string;
+  endTime?: string;
   venue: string;
   matchType: string;
-  playerQuota: number;
+  competition?: string;
+  playerQuota?: number;
   notes?: string;
   status: MatchStatus;
-  /** Number of "going" RSVPs (computed, not stored) */
-  goingCount: number;
 }
 
 /** Public player data only: no phone number or date of birth. */
@@ -49,6 +50,8 @@ export interface LeaderboardRow {
   total: number;
 }
 
+export type RankedRow = LeaderboardRow & { rank: number };
+
 /** A match Arzyfa FC has finished, from Arzyfa's point of view. */
 export interface MatchResult {
   id: string;
@@ -57,6 +60,7 @@ export interface MatchResult {
   opponentName: string;
   /** Leave empty if the match isn't part of a competition */
   competition?: string;
+  matchType?: string;
   venue: string;
   /** true = Arzyfa is the home team (listed first) */
   isHome: boolean;
@@ -66,25 +70,16 @@ export interface MatchResult {
 
 export type MatchOutcome = "win" | "draw" | "loss";
 
-/** A match row as stored (mirrors the future `matches` table). */
-export interface MatchRecord {
+export interface PlayerSeason {
+  year: number;
+  total: number;
+  rank: number | null;
+  playedMatches: number;
+}
+
+export interface AttendedMatch {
   id: string;
-  /** "YYYY-MM-DD" (WIB) */
   matchDate: string;
   opponentName: string;
   venue: string;
-  status: MatchStatus;
-}
-
-/** Actual attendance confirmed by an admin (mirrors `match_attendance`). */
-export interface AttendanceRecord {
-  matchId: string;
-  playerId: string;
-  status: AttendanceStatus;
-}
-
-export interface ClubData {
-  players: PublicPlayer[];
-  matches: MatchRecord[];
-  attendance: AttendanceRecord[];
 }

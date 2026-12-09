@@ -2,7 +2,7 @@ import Image from "next/image";
 import heroPhoto from "@/assets/photos/lineup-super-league.webp";
 import { Crest } from "@/components/layout/logo";
 import { ArrowIcon, ButtonLink } from "@/components/ui/button";
-import { Container, DemoTag, DisplayHeading } from "@/components/ui/primitives";
+import { Container, DisplayHeading } from "@/components/ui/primitives";
 import { getDateParts } from "@/lib/utils";
 import type { Match } from "@/types/domain";
 
@@ -53,11 +53,16 @@ function NextMatchBar({ match }: { match: Match }) {
       <Container className="grid gap-4 py-5 md:grid-cols-[auto_1fr_auto] md:items-center md:gap-10">
         <div className="flex items-center gap-3">
           <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-mute-dark">Laga berikutnya</span>
-          <DemoTag onDark />
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <p className="font-display text-xl uppercase">
-            {weekday} {day} {month} · <span className="text-brand">{match.startTime} WIB</span>
+            {weekday} {day} {month}
+            {match.startTime && (
+              <>
+                {" "}
+                · <span className="text-brand">{match.startTime} WIB</span>
+              </>
+            )}
           </p>
           <p className="flex items-center gap-3 font-display text-xl uppercase">
             <Crest size={26} /> Arzyfa FC <span className="text-mute-dark">vs</span> {match.opponentName}

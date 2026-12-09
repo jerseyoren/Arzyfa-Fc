@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Archivo } from "next/font/google";
-import { SiteFooter } from "@/components/layout/site-footer";
-import { SiteHeader } from "@/components/layout/site-header";
 import { isSitePublic, siteConfig } from "@/lib/site-config";
 import "./globals.css";
 
@@ -38,17 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${anton.variable} ${archivo.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
-        <a
-          href="#konten"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-brand focus:px-4 focus:py-2 focus:font-semibold focus:text-night"
-        >
-          Langsung ke konten
-        </a>
-        <SiteHeader />
-        <main id="konten" className="flex flex-1 flex-col">
-          {children}
-        </main>
-        <SiteFooter />
+        {children}
       </body>
     </html>
   );

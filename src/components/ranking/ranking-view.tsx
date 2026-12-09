@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Avatar, Container, DemoTag, DisplayHeading, Kicker } from "@/components/ui/primitives";
+import { Avatar, Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
 import { positionLabels } from "@/lib/labels";
-import type { RankedRow } from "@/lib/leaderboard";
+import type { RankedRow } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
-const stripDemo = (name: string) => name.replace(/\s*\(Demo\)$/, "");
 
 export function RankingView({ year, years, rows }: { year: number | null; years: number[]; rows: RankedRow[] }) {
   const podium = rows.filter((row) => row.rank <= 3).slice(0, 3);
@@ -22,7 +21,6 @@ export function RankingView({ year, years, rows }: { year: number | null; years:
                 Ranking
               </DisplayHeading>
             </div>
-            <DemoTag onDark />
           </div>
           <p className="mt-6 max-w-2xl text-mute-dark">
             Pemain paling aktif, dihitung otomatis dari kehadiran yang dikonfirmasi admin di pertandingan yang sudah
@@ -79,7 +77,7 @@ export function RankingView({ year, years, rows }: { year: number | null; years:
                         <Avatar name={row.player.displayName} photoUrl={row.player.photoUrl} size="md" tone={row.rank === 1 ? "brand" : "default"} />
                       </div>
                       <div className="mt-10">
-                        <p className="font-display text-3xl uppercase leading-none">{stripDemo(row.player.displayName)}</p>
+                        <p className="font-display text-3xl uppercase leading-none">{row.player.displayName}</p>
                         <p className={cn("mt-2 text-sm", row.rank === 1 ? "text-mute-dark" : "text-mute")}>
                           {positionLabels[row.player.position]} · <span className="font-semibold">{row.total} kehadiran</span>
                         </p>
@@ -106,7 +104,7 @@ export function RankingView({ year, years, rows }: { year: number | null; years:
                         <span className="font-display text-2xl tabular-nums">{row.rank}</span>
                         <span className="flex min-w-0 items-center gap-4">
                           <Avatar name={row.player.displayName} photoUrl={row.player.photoUrl} size="sm" />
-                          <span className="truncate font-semibold">{stripDemo(row.player.displayName)}</span>
+                          <span className="truncate font-semibold">{row.player.displayName}</span>
                         </span>
                         <span className="hidden text-sm text-mute sm:block">{positionLabels[row.player.position]}</span>
                         <span className="text-right font-display text-3xl tabular-nums">{row.total}</span>

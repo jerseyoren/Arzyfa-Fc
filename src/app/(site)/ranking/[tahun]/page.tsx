@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RankingView } from "@/components/ranking/ranking-view";
 import { PageHeaderSkeleton } from "@/components/ui/page-header-skeleton";
-import { getDemoClubData } from "@/lib/demo-data";
-import { computeLeaderboard, getRankingYears } from "@/lib/leaderboard";
+import { getLeaderboard, getRankingYears } from "@/lib/data/public";
 
-export function generateStaticParams() {
-  return getRankingYears(getDemoClubData()).map((year) => ({ tahun: String(year) }));
+export async function generateStaticParams() {
+  const years = await getRankingYears();
+  // Next.js needs at least one value; an unknown year just shows the 404 page.
+  return (years.length > 0 ? years : [new Date().getFullYear()]).map((year) => ({ tahun: String(year) }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/ranking/[tahun]">): Promise<Metadata> {
@@ -26,11 +27,10 @@ export default function RankingYearPage({ params }: PageProps<"/ranking/[tahun]"
 
 async function RankingForYear({ params }: { params: PageProps<"/ranking/[tahun]">["params"] }) {
   const { tahun } = await params;
-  const data = getDemoClubData();
-  const years = getRankingYears(data);
+  const years = await getRankingYears();
   const year = Number(tahun);
 
   if (!/^\d{4}$/.test(tahun) || !years.includes(year)) notFound();
 
-  return <RankingView year={year} years={years} rows={computeLeaderboard(year, data)} />;
+  return <RankingView year={year} years={years} rows={await getLeaderboard(year)} />;
 }

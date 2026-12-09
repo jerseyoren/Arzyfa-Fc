@@ -1,11 +1,8 @@
 import { ArrowIcon, ButtonLink } from "@/components/ui/button";
-import { Avatar, Container, DemoTag, DisplayHeading, Kicker } from "@/components/ui/primitives";
+import { Avatar, Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
 import { positionLabels } from "@/lib/labels";
-import type { LeaderboardRow } from "@/types/domain";
+import type { RankedRow } from "@/types/domain";
 
-type RankedRow = LeaderboardRow & { rank: number };
-
-const stripDemo = (name: string) => name.replace(/\s*\(Demo\)$/, "");
 
 export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number | null }) {
   const [leader, ...rest] = rows;
@@ -21,7 +18,6 @@ export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number | n
               Dihitung otomatis dari kehadiran yang dikonfirmasi admin di pertandingan yang sudah selesai.
             </p>
           </div>
-          <DemoTag onDark />
         </div>
 
         {!leader ? (
@@ -36,7 +32,7 @@ export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number | n
                 <Avatar name={leader.player.displayName} photoUrl={leader.player.photoUrl} size="lg" tone="brand" />
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">Peringkat {leader.rank}</p>
-                  <h3 className="mt-2 font-display text-4xl uppercase leading-none">{stripDemo(leader.player.displayName)}</h3>
+                  <h3 className="mt-2 font-display text-4xl uppercase leading-none">{leader.player.displayName}</h3>
                   <p className="mt-2 text-sm text-mute-dark">{positionLabels[leader.player.position]}</p>
                 </div>
               </div>
@@ -60,7 +56,7 @@ export function TopPlayers({ rows, year }: { rows: RankedRow[]; year: number | n
                     <span className="flex min-w-0 items-center gap-4">
                       <Avatar name={player.displayName} photoUrl={player.photoUrl} size="sm" />
                       <span className="min-w-0">
-                        <span className="block truncate font-semibold">{stripDemo(player.displayName)}</span>
+                        <span className="block truncate font-semibold">{player.displayName}</span>
                         <span className="block text-sm text-mute-dark">{positionLabels[player.position]}</span>
                       </span>
                     </span>
