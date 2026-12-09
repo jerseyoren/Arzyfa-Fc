@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { AdminPageHeader, Card, EmptyState, formatDate } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth/admin";
 import { playerPhotoUrl } from "@/lib/supabase/server";
-import type { AttendanceStatus, FootballPosition } from "@/types/domain";
+import { matchFormats, matchTitle } from "@/lib/match-format";
+import type { AttendanceStatus, FootballPosition, MatchFormat } from "@/types/domain";
 import { AttendanceForm } from "./attendance-form";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
@@ -16,7 +17,7 @@ export default async function AttendancePage({ params }: PageProps<"/admin/perta
   const { supabase } = await requireAdmin();
 
   const [{ data: match }, { data: members }, { data: attendance }] = await Promise.all([
-    supabase.from("matches").select("id, opponent_name, match_date, status, venue").eq("id", id).maybeSingle(),
+    supabase.from("matches").select("id, format, match_date, status, venue, match_teams(name, position)").eq("id", id).maybeSingle(),
     supabase.from("profiles").select("id, display_name, member_code, position, photo_path, status").order("display_name"),
     supabase.from("match_attendance").select("profile_id, status").eq("match_id", id),
   ]);
@@ -39,7 +40,7 @@ export default async function AttendancePage({ params }: PageProps<"/admin/perta
     <>
       <AdminPageHeader
         title="Absensi"
-        description={`vs ${match.opponent_name} · ${formatDate(match.match_date)} · ${match.venue}`}
+        description={`${matchFormats[match.format as MatchFormat].label}: ${matchTitle(match.format as MatchFormat, ((match.match_teams ?? []) as Array<{ name: string; position: number }>).sort((a, b) => a.position - b.position).map((team) => team.name))} · ${formatDate(match.match_date)} · ${match.venue}`}
         back={{ href: `/admin/pertandingan/${match.id}`, label: "Detail pertandingan" }}
       />
 

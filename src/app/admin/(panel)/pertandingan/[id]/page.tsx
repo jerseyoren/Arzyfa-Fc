@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { AdminPageHeader, Card } from "@/components/admin/ui";
 import { buttonClasses } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/admin";
+import { MATCH_EVENT_SELECT, toMatchEvent, type MatchEventRow } from "@/lib/data/match-mapper";
+import { matchFormats, matchTitle } from "@/lib/match-format";
 import { MatchForm } from "../match-form";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
@@ -13,37 +15,65 @@ export const metadata = { title: "Edit pertandingan" };
 export default async function EditMatchPage({ params }: PageProps<"/admin/pertandingan/[id]">) {
   const { id } = await params;
   const { supabase } = await requireAdmin();
-  const { data: match } = await supabase.from("matches").select("*").eq("id", id).maybeSingle();
-  if (!match) notFound();
+  const { data } = await supabase.from("matches").select(MATCH_EVENT_SELECT).eq("id", id).maybeSingle();
+  if (!data) notFound();
+  const event = toMatchEvent(data as unknown as MatchEventRow);
+  const info = matchFormats[event.format];
+
+  // Form shape: external formats put "Arzyfa FC" first; the order is set by arzyfaPosition
+  const arzyfaTeam = event.teams.find((team) => team.isArzyfa);
+  const teamNames = info.internal
+    ? event.teams.map((team) => team.name)
+    : ["Arzyfa FC", ...event.teams.filter((team) => !team.isArzyfa).map((team) => team.name)];
+
+  // Two-team formats: total score per team, in display order
+  const scores: [string, string] = ["", ""];
+  if (event.teams.length === 2 && event.games.length > 0) {
+    event.teams.forEach((team, index) => {
+      const total = event.games.reduce(
+        (sum, game) => sum + (game.homeTeamId === team.id ? game.homeScore : game.awayTeamId === team.id ? game.awayScore : 0),
+        0,
+      );
+      scores[index] = String(total);
+    });
+  }
 
   return (
     <>
       <AdminPageHeader
-        title={`vs ${match.opponent_name}`}
-        back={{ href: `/admin/pertandingan?status=${match.status}`, label: "Daftar pertandingan" }}
+        title={matchTitle(event.format, event.teams.map((team) => team.name))}
+        description={info.label}
+        back={{ href: `/admin/pertandingan?status=${event.status}`, label: "Daftar pertandingan" }}
         action={
-          <Link href={`/admin/pertandingan/${match.id}/absensi`} className={buttonClasses("dark")}>
-            Absensi pemain
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {event.teams.length > 2 && (
+              <Link href={`/admin/pertandingan/${event.id}/skor`} className={buttonClasses("primary")}>
+                Skor & klasemen
+              </Link>
+            )}
+            <Link href={`/admin/pertandingan/${event.id}/absensi`} className={buttonClasses("dark")}>
+              Absensi pemain
+            </Link>
+          </div>
         }
       />
       <Card>
         <MatchForm
-          matchId={match.id}
+          matchId={event.id}
           defaults={{
-            opponentName: match.opponent_name,
-            matchDate: match.match_date,
-            startTime: match.start_time?.slice(0, 5) ?? "",
-            endTime: match.end_time?.slice(0, 5) ?? "",
-            venue: match.venue,
-            matchType: match.match_type,
-            competition: match.competition ?? "",
-            playerQuota: match.player_quota?.toString() ?? "",
-            notes: match.notes ?? "",
-            status: match.status,
-            isHome: match.is_home,
-            goalsFor: match.goals_for?.toString() ?? "",
-            goalsAgainst: match.goals_against?.toString() ?? "",
+            format: event.format,
+            teams: teamNames,
+            arzyfaPosition: arzyfaTeam?.position === 2 ? 2 : 1,
+            matchDate: event.matchDate,
+            startTime: event.startTime ?? "",
+            endTime: event.endTime ?? "",
+            venue: event.venue,
+            competition: event.competition ?? "",
+            playerQuota: event.playerQuota?.toString() ?? "",
+            notes: event.notes ?? "",
+            status: event.status,
+            scores,
+            hasGames: event.games.length > 0,
           }}
         />
       </Card>

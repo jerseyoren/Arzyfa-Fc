@@ -2,7 +2,9 @@ import Link from "next/link";
 import { AdminPageHeader, Badge, EmptyState, FilterTabs, formatDate } from "@/components/admin/ui";
 import { buttonClasses } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/admin";
-import { getOutcome, outcomeLabels } from "@/lib/results";
+import { MATCH_EVENT_SELECT, toMatchEvent, type MatchEventRow } from "@/lib/data/match-mapper";
+import { championOf, matchFormats, matchTitle } from "@/lib/match-format";
+import { arzyfaOutcome, arzyfaPlacement, outcomeLabels } from "@/lib/results";
 import type { MatchStatus } from "@/types/domain";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
@@ -23,11 +25,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/pe
 
   const { data } = await supabase
     .from("matches")
-    .select("id, opponent_name, match_date, start_time, venue, match_type, competition, status, is_home, goals_for, goals_against, match_attendance(count)")
+    .select(`${MATCH_EVENT_SELECT}, match_attendance(count)`)
     .eq("status", status)
     .order("match_date", { ascending: status === "upcoming" })
     .limit(300);
-  const matches = data ?? [];
+  const rows = (data ?? []) as unknown as Array<MatchEventRow & { match_attendance: Array<{ count: number }> }>;
 
   return (
     <>
@@ -42,31 +44,54 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/pe
       />
       <FilterTabs active={status} items={statuses.map((item) => ({ value: item.value, label: item.label, href: `/admin/pertandingan?status=${item.value}` }))} />
 
-      {matches.length === 0 ? (
+      {rows.length === 0 ? (
         <EmptyState>Belum ada pertandingan berstatus “{statuses.find((item) => item.value === status)?.label}”.</EmptyState>
       ) : (
         <ul className="grid gap-3">
-          {matches.map((match) => {
-            const attendanceCount = (match.match_attendance as unknown as Array<{ count: number }>)?.[0]?.count ?? 0;
-            const hasScore = match.goals_for !== null && match.goals_against !== null;
-            const outcome = hasScore ? getOutcome({ goalsFor: match.goals_for!, goalsAgainst: match.goals_against! }) : null;
-            const score = hasScore ? (match.is_home ? `${match.goals_for}–${match.goals_against}` : `${match.goals_against}–${match.goals_for}`) : null;
+          {rows.map((row) => {
+            const event = toMatchEvent(row);
+            const format = matchFormats[event.format];
+            const attendanceCount = row.match_attendance?.[0]?.count ?? 0;
+            const outcome = arzyfaOutcome(event);
+            const placement = arzyfaPlacement(event);
+            const champion = event.teams.length > 2 ? championOf(event.teams, event.games) : null;
+            const twoTeamScore =
+              event.teams.length === 2 && event.games.length > 0
+                ? event.teams
+                    .map((team) => event.games.reduce((sum, game) => sum + (game.homeTeamId === team.id ? game.homeScore : game.awayTeamId === team.id ? game.awayScore : 0), 0))
+                    .join("–")
+                : null;
+
             return (
-              <li key={match.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-paper-line bg-white p-4">
-                <Link href={`/admin/pertandingan/${match.id}`} className="min-w-0 flex-1 hover:text-brand-text">
+              <li key={event.id} className="flex flex-wrap items-center gap-4 rounded-2xl border border-paper-line bg-white p-4">
+                <Link href={`/admin/pertandingan/${event.id}`} className="min-w-0 flex-1 hover:text-brand-text">
+                  <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-text">
+                    {format.label}
+                    {event.competition ? ` · ${event.competition}` : ""}
+                  </p>
                   <p className="font-semibold">
-                    {match.is_home ? `Arzyfa FC vs ${match.opponent_name}` : `${match.opponent_name} vs Arzyfa FC`}
-                    {score && <span className="ml-2 font-display text-xl">{score}</span>}
+                    {matchTitle(event.format, event.teams.map((team) => team.name))}
+                    {twoTeamScore && <span className="ml-2 font-display text-xl">{twoTeamScore}</span>}
                   </p>
                   <p className="text-sm text-mute">
-                    {formatDate(match.match_date)}
-                    {match.start_time ? ` · ${match.start_time.slice(0, 5)}` : ""} · {match.venue} · {match.competition ?? match.match_type}
+                    {formatDate(event.matchDate)}
+                    {event.startTime ? ` · ${event.startTime}` : ""} · {event.venue}
+                    {champion ? ` · Juara: ${champion.name}` : ""}
                   </p>
                 </Link>
                 {outcome && <Badge tone={outcome === "win" ? "brand" : outcome === "loss" ? "danger" : "neutral"}>{outcomeLabels[outcome].long}</Badge>}
+                {placement && <Badge tone={placement === 1 ? "brand" : "neutral"}>{placement === 1 ? "Juara" : `Posisi ${placement}`}</Badge>}
+                {event.teams.length > 2 && (
+                  <Link
+                    href={`/admin/pertandingan/${event.id}/skor`}
+                    className={`rounded-full px-3 py-1.5 text-xs font-bold ${event.games.length > 0 ? "bg-paper-2 text-night/70" : "bg-amber-50 text-amber-800"}`}
+                  >
+                    {event.games.length > 0 ? `Skor: ${event.games.length} laga` : "Isi skor"}
+                  </Link>
+                )}
                 {status === "completed" && (
                   <Link
-                    href={`/admin/pertandingan/${match.id}/absensi`}
+                    href={`/admin/pertandingan/${event.id}/absensi`}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold ${attendanceCount > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}
                   >
                     {attendanceCount > 0 ? `Absensi: ${attendanceCount}` : "Isi absensi"}

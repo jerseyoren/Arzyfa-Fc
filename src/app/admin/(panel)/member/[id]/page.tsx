@@ -5,7 +5,8 @@ import { Avatar } from "@/components/ui/primitives";
 import { requireAdmin } from "@/lib/auth/admin";
 import { memberStatusLabels } from "@/lib/labels";
 import { playerPhotoUrl } from "@/lib/supabase/server";
-import type { MemberStatus } from "@/types/domain";
+import { matchTitle } from "@/lib/match-format";
+import type { MatchFormat, MemberStatus } from "@/types/domain";
 import { MemberForm } from "./member-form";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
@@ -22,14 +23,14 @@ export default async function MemberDetailPage({ params }: PageProps<"/admin/mem
     supabase.from("member_contacts").select("*").eq("profile_id", id).maybeSingle(),
     supabase
       .from("match_attendance")
-      .select("status, matches(id, opponent_name, match_date, status)")
+      .select("status, matches(id, format, match_date, status, match_teams(name, position))")
       .eq("profile_id", id)
       .order("confirmed_at", { ascending: false })
       .limit(100),
   ]);
   if (!profile) notFound();
 
-  type AttendanceRow = { status: "present" | "absent"; matches: { id: string; opponent_name: string; match_date: string; status: string } | null };
+  type AttendanceRow = { status: "present" | "absent"; matches: { id: string; format: MatchFormat; match_date: string; status: string; match_teams: Array<{ name: string; position: number }> } | null };
   const history = ((attendance ?? []) as unknown as AttendanceRow[])
     .filter((row) => row.matches)
     .sort((a, b) => b.matches!.match_date.localeCompare(a.matches!.match_date));
@@ -90,7 +91,7 @@ export default async function MemberDetailPage({ params }: PageProps<"/admin/mem
               {history.map((row) => (
                 <li key={row.matches!.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <Link href={`/admin/pertandingan/${row.matches!.id}/absensi`} className="min-w-0 hover:text-brand-text">
-                    <span className="block truncate font-semibold">vs {row.matches!.opponent_name}</span>
+                    <span className="block truncate font-semibold">{matchTitle(row.matches!.format, [...(row.matches!.match_teams ?? [])].sort((a, b) => a.position - b.position).map((team) => team.name))}</span>
                     <span className="text-mute">{formatDate(row.matches!.match_date)}</span>
                   </Link>
                   <Badge tone={row.status === "present" ? "success" : "neutral"}>{row.status === "present" ? "Hadir" : "Tidak hadir"}</Badge>

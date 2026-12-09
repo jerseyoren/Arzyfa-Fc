@@ -18,21 +18,50 @@ export type DominantFoot = "kanan" | "kiri" | "dua-duanya";
 
 export type UserRole = "super_admin" | "admin" | "member";
 
-/** An upcoming match, shown on the public site. */
-export interface Match {
+export type MatchFormat =
+  | "sparring"
+  | "trofeo"
+  | "fourfeo"
+  | "internal_sparring"
+  | "internal_trofeo"
+  | "internal_fourfeo"
+  | "internal_cup";
+
+export interface MatchTeam {
   id: string;
-  opponentName: string;
+  name: string;
+  /** true = the Arzyfa FC team in a match against outside teams */
+  isArzyfa: boolean;
+  /** Display order (1 = written first / home team) */
+  position: number;
+}
+
+export interface MatchGame {
+  id: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeScore: number;
+  awayScore: number;
+  stage?: string;
+  order: number;
+}
+
+/** One match day/event: format, teams, and the games inside it. */
+export interface MatchEvent {
+  id: string;
+  format: MatchFormat;
   /** "YYYY-MM-DD" (WIB) */
   matchDate: string;
   /** "HH:MM" (WIB), can be empty */
   startTime?: string;
   endTime?: string;
   venue: string;
-  matchType: string;
   competition?: string;
   playerQuota?: number;
   notes?: string;
   status: MatchStatus;
+  teams: MatchTeam[];
+  games: MatchGame[];
 }
 
 /** Public player data only: no phone number or date of birth. */
@@ -52,22 +81,6 @@ export interface LeaderboardRow {
 
 export type RankedRow = LeaderboardRow & { rank: number };
 
-/** A match Arzyfa FC has finished, from Arzyfa's point of view. */
-export interface MatchResult {
-  id: string;
-  /** "YYYY-MM-DD" (WIB) */
-  matchDate: string;
-  opponentName: string;
-  /** Leave empty if the match isn't part of a competition */
-  competition?: string;
-  matchType?: string;
-  venue: string;
-  /** true = Arzyfa is the home team (listed first) */
-  isHome: boolean;
-  goalsFor: number;
-  goalsAgainst: number;
-}
-
 export type MatchOutcome = "win" | "draw" | "loss";
 
 export interface PlayerSeason {
@@ -80,6 +93,7 @@ export interface PlayerSeason {
 export interface AttendedMatch {
   id: string;
   matchDate: string;
-  opponentName: string;
+  format: MatchFormat;
+  teams: string[];
   venue: string;
 }

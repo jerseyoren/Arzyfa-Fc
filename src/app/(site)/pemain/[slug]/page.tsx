@@ -7,6 +7,7 @@ import { PageHeaderSkeleton } from "@/components/ui/page-header-skeleton";
 import { Avatar, Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
 import { getPlayerBySlug, getPlayerHistory, getPublicPlayers } from "@/lib/data/public";
 import { positionLabels } from "@/lib/labels";
+import { matchFormats, matchTitle } from "@/lib/match-format";
 import { formatLongDate } from "@/lib/utils";
 
 
@@ -117,7 +118,10 @@ async function PlayerProfile({ params }: { params: PageProps<"/pemain/[slug]">["
               <ul className="mt-6 border-t-2 border-night">
                 {recentMatches.map((match) => (
                   <li key={match.id} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-paper-line py-4">
-                    <span className="font-semibold">vs {match.opponentName}</span>
+                    <span>
+                      <span className="block text-xs font-bold uppercase tracking-[0.14em] text-brand-text">{matchFormats[match.format].label}</span>
+                      <span className="font-semibold">{matchTitle(match.format, match.teams)}</span>
+                    </span>
                     <span className="text-sm text-mute">
                       {formatLongDate(match.matchDate)} · {match.venue}
                     </span>

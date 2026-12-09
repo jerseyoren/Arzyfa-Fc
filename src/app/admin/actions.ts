@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { CACHE_TAGS } from "@/lib/data/public";
+import { formatOrder, gameStages, matchFormats } from "@/lib/match-format";
 import { normalizeWhatsApp, positionOptions, footOptions } from "@/lib/registration";
 import { createSessionClient } from "@/lib/supabase/server";
 import type { AttendanceStatus, MatchStatus, MemberStatus } from "@/types/domain";
@@ -196,21 +197,37 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
   const { supabase } = await requireAdmin();
   const errors: Record<string, string> = {};
 
-  const opponentName = text(formData, "opponentName");
+  const format = formatOrder.find((value) => value === text(formData, "format"));
+  const info = format ? matchFormats[format] : null;
+  const teamCount = Number(text(formData, "teamCount"));
   const matchDate = text(formData, "matchDate");
   const startTime = text(formData, "startTime");
   const endTime = text(formData, "endTime");
   const venue = text(formData, "venue");
-  const matchType = text(formData, "matchType");
   const competition = text(formData, "competition");
   const quotaRaw = text(formData, "playerQuota");
   const notes = text(formData, "notes");
   const status = matchStatuses.find((value) => value === text(formData, "status"));
-  const isHome = text(formData, "isHome") !== "away";
-  const goalsForRaw = text(formData, "goalsFor");
-  const goalsAgainstRaw = text(formData, "goalsAgainst");
 
-  if (opponentName.length < 2 || opponentName.length > 80) errors.opponentName = "Nama lawan harus 2–80 karakter.";
+  if (!format || !info) return { ok: false, message: "Pilih format pertandingan." };
+  if (!Number.isInteger(teamCount) || teamCount < info.minTeams || teamCount > info.maxTeams) {
+    return { ok: false, message: `Format ${info.label} butuh ${info.minTeams === info.maxTeams ? info.minTeams : `${info.minTeams}–${info.maxTeams}`} tim.` };
+  }
+
+  // ---- Teams ----
+  const names = Array.from({ length: teamCount }, (_, index) => text(formData, `team:${index}`).replace(/\s+/g, " "));
+  if (!info.internal) names[0] = "Arzyfa FC";
+  names.forEach((name, index) => {
+    if (name.length < 1 || name.length > 40) errors[`team:${index}`] = "Nama tim 1–40 karakter.";
+    else if (!info.internal && index > 0 && name.toLowerCase() === "arzyfa fc") errors[`team:${index}`] = "Isi nama tim lawan.";
+  });
+  if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) errors.teams = "Nama tim tidak boleh sama.";
+
+  const arzyfaPosition = !info.internal && teamCount === 2 && text(formData, "arzyfaPosition") === "2" ? 2 : 1;
+  const desiredTeams = names.map((name, index) => ({ name, is_arzyfa: !info.internal && index === 0 }));
+  if (arzyfaPosition === 2) desiredTeams.reverse();
+
+  // ---- Other fields ----
   if (!/^\d{4}-\d{2}-\d{2}$/.test(matchDate)) errors.matchDate = "Tanggal wajib diisi.";
   if (startTime && !isTime(startTime)) errors.startTime = "Format jam HH:MM.";
   if (endTime && !isTime(endTime)) errors.endTime = "Format jam HH:MM.";
@@ -218,7 +235,6 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
     errors.endTime = "Jam selesai harus setelah jam mulai.";
   }
   if (venue.length < 2 || venue.length > 120) errors.venue = "Lokasi harus 2–120 karakter.";
-  if (matchType.length < 2 || matchType.length > 40) errors.matchType = "Jenis pertandingan wajib diisi.";
   if (competition.length > 80) errors.competition = "Maksimal 80 karakter.";
   const playerQuota = quotaRaw ? Number(quotaRaw) : null;
   if (playerQuota !== null && (!Number.isInteger(playerQuota) || playerQuota < 1 || playerQuota > 60)) {
@@ -227,44 +243,141 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
   if (notes.length > 1000) errors.notes = "Catatan maksimal 1000 karakter.";
   if (!status) errors.status = "Pilih status.";
 
-  let goalsFor: number | null = null;
-  let goalsAgainst: number | null = null;
-  if (goalsForRaw || goalsAgainstRaw) {
-    goalsFor = Number(goalsForRaw);
-    goalsAgainst = Number(goalsAgainstRaw);
-    if (!Number.isInteger(goalsFor) || goalsFor < 0 || !Number.isInteger(goalsAgainst) || goalsAgainst < 0 || !goalsForRaw || !goalsAgainstRaw) {
-      errors.score = "Isi kedua skor dengan angka 0 atau lebih.";
-    } else if (status !== "completed") {
-      errors.score = "Skor hanya bisa diisi kalau status pertandingan Selesai.";
+  // ---- Score (2-team formats only, in display order) ----
+  let scores: [number, number] | null = null;
+  if (teamCount === 2 && status === "completed") {
+    const raw = [text(formData, "score:0"), text(formData, "score:1")];
+    if (raw[0] || raw[1]) {
+      const parsed = raw.map(Number);
+      if (!raw[0] || !raw[1] || parsed.some((value) => !Number.isInteger(value) || value < 0 || value > 99)) {
+        errors.score = "Isi kedua skor dengan angka 0–99.";
+      } else {
+        scores = [parsed[0]!, parsed[1]!];
+      }
     }
   }
   if (Object.keys(errors).length > 0) return { ok: false, message: "Periksa lagi isian yang ditandai.", errors };
 
   const row = {
-    opponent_name: opponentName,
+    format,
     match_date: matchDate,
     start_time: startTime || null,
     end_time: endTime || null,
     venue,
-    match_type: matchType,
     competition: competition || null,
     player_quota: playerQuota,
     notes: notes || null,
     status,
-    is_home: isHome,
-    goals_for: status === "completed" ? goalsFor : null,
-    goals_against: status === "completed" ? goalsAgainst : null,
   };
 
-  const result = matchId
+  const saved = matchId
     ? await supabase.from("matches").update(row).eq("id", matchId).select("id").single()
     : await supabase.from("matches").insert(row).select("id").single();
-  if (result.error) return { ok: false, message: result.error.message };
+  if (saved.error) return { ok: false, message: saved.error.message };
+  const id = saved.data.id as string;
+
+  // ---- Sync teams ----
+  const { data: existing } = await supabase.from("match_teams").select("id, position").eq("match_id", id).order("position");
+  const existingTeams = existing ?? [];
+  const sameShape = matchId !== null && existingTeams.length === desiredTeams.length;
+
+  if (sameShape) {
+    // Same number of teams: update names in place (scores are kept).
+    // Temporary names first, so swapping names doesn't hit the "names must be unique" rule.
+    for (const team of existingTeams) {
+      const tmp = await supabase.from("match_teams").update({ name: `__${team.position}__` }).eq("id", team.id);
+      if (tmp.error) return { ok: false, message: tmp.error.message };
+    }
+    for (const team of existingTeams) {
+      const desired = desiredTeams[team.position - 1]!;
+      const update = await supabase.from("match_teams").update({ name: desired.name, is_arzyfa: desired.is_arzyfa }).eq("id", team.id);
+      if (update.error) return { ok: false, message: update.error.message };
+    }
+  } else {
+    // Different team count/format: rebuild the team list (old scores are deleted with it)
+    if (existingTeams.length > 0) {
+      const removal = await supabase.from("match_teams").delete().eq("match_id", id);
+      if (removal.error) return { ok: false, message: removal.error.message };
+    }
+    const insert = await supabase
+      .from("match_teams")
+      .insert(desiredTeams.map((team, index) => ({ match_id: id, name: team.name, is_arzyfa: team.is_arzyfa, position: index + 1 })));
+    if (insert.error) return { ok: false, message: insert.error.message };
+  }
+
+  // ---- Score for 2-team formats: one game, first team as home ----
+  if (teamCount === 2 && status === "completed") {
+    const clear = await supabase.from("match_games").delete().eq("match_id", id);
+    if (clear.error) return { ok: false, message: clear.error.message };
+    if (scores) {
+      const { data: teamRows } = await supabase.from("match_teams").select("id, position").eq("match_id", id).order("position");
+      const [home, away] = teamRows ?? [];
+      if (home && away) {
+        const game = await supabase.from("match_games").insert({
+          match_id: id,
+          home_team_id: home.id,
+          away_team_id: away.id,
+          home_score: scores[0],
+          away_score: scores[1],
+          game_order: 1,
+        });
+        if (game.error) return { ok: false, message: game.error.message };
+      }
+    }
+  }
 
   refreshPublic("matches", "ranking");
-  if (!matchId) redirect(`/admin/pertandingan/${result.data.id}`);
+  if (!matchId) redirect(teamCount > 2 ? `/admin/pertandingan/${id}/skor` : `/admin/pertandingan/${id}`);
   refresh();
   return { ok: true, message: "Pertandingan tersimpan." };
+}
+
+export interface GameInput {
+  homeTeamId: string;
+  awayTeamId: string;
+  homeScore: number;
+  awayScore: number;
+  stage: string | null;
+}
+
+/** Save ALL game scores for one event (replaces the old list). Standings are computed on display. */
+export async function saveGames(matchId: string, games: GameInput[]): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  if (!Array.isArray(games) || games.length > 60) return { ok: false, message: "Maksimal 60 laga per pertandingan." };
+
+  const { data: teamRows } = await supabase.from("match_teams").select("id").eq("match_id", matchId);
+  const teamIds = new Set((teamRows ?? []).map((team) => team.id as string));
+
+  for (const [index, game] of games.entries()) {
+    const number = index + 1;
+    if (!teamIds.has(game.homeTeamId) || !teamIds.has(game.awayTeamId)) return { ok: false, message: `Laga ${number}: pilih kedua tim.` };
+    if (game.homeTeamId === game.awayTeamId) return { ok: false, message: `Laga ${number}: tim tidak boleh melawan dirinya sendiri.` };
+    for (const score of [game.homeScore, game.awayScore]) {
+      if (!Number.isInteger(score) || score < 0 || score > 99) return { ok: false, message: `Laga ${number}: skor harus angka 0–99.` };
+    }
+    if (game.stage !== null && !(gameStages as readonly string[]).includes(game.stage)) return { ok: false, message: `Laga ${number}: babak tidak valid.` };
+  }
+
+  const clear = await supabase.from("match_games").delete().eq("match_id", matchId);
+  if (clear.error) return { ok: false, message: clear.error.message };
+  if (games.length > 0) {
+    const insert = await supabase.from("match_games").insert(
+      games.map((game, index) => ({
+        match_id: matchId,
+        home_team_id: game.homeTeamId,
+        away_team_id: game.awayTeamId,
+        home_score: game.homeScore,
+        away_score: game.awayScore,
+        stage: game.stage,
+        game_order: index + 1,
+      })),
+    );
+    if (insert.error) return { ok: false, message: insert.error.message };
+  }
+
+  refreshPublic("matches");
+  refresh();
+  return { ok: true, message: `Skor tersimpan: ${games.length} laga.` };
 }
 
 export async function deleteMatch(matchId: string): Promise<ActionState> {

@@ -1,9 +1,10 @@
-import { Crest } from "@/components/layout/logo";
+import { TeamMark, teamDisplayName } from "@/components/matches/team-mark";
 import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
-import { getDateParts, getInitials } from "@/lib/utils";
-import type { Match } from "@/types/domain";
+import { matchFormats } from "@/lib/match-format";
+import { getDateParts } from "@/lib/utils";
+import type { MatchEvent } from "@/types/domain";
 
-export function Fixtures({ matches }: { matches: Match[] }) {
+export function Fixtures({ matches }: { matches: MatchEvent[] }) {
   return (
     <section id="jadwal" className="scroll-mt-20 border-t border-paper-line bg-paper-2 py-20 sm:py-28">
       <Container>
@@ -26,9 +27,11 @@ export function Fixtures({ matches }: { matches: Match[] }) {
   );
 }
 
-function FixtureRow({ match }: { match: Match }) {
+function FixtureRow({ match }: { match: MatchEvent }) {
   const { day, month, weekday } = getDateParts(match.matchDate);
+  const format = matchFormats[match.format];
   const time = match.startTime ? `${match.startTime}${match.endTime ? `–${match.endTime}` : ""} WIB` : "Waktu menyusul";
+  const separator = match.teams.length === 2 ? "vs" : "·";
 
   return (
     <li className="grid grid-cols-[64px_1fr] gap-x-6 gap-y-5 border-b border-paper-line py-7 md:grid-cols-[88px_1fr_220px_160px] md:items-center md:gap-x-10">
@@ -40,17 +43,19 @@ function FixtureRow({ match }: { match: Match }) {
       </div>
 
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-text">
-          {match.competition ?? match.matchType}
+        <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-brand-text">
+          {format.label}
+          {match.competition && <span className="text-mute">· {match.competition}</span>}
+          {format.internal && <span className="rounded-full bg-night px-2 py-0.5 text-[10px] tracking-[0.14em] text-paper">Internal</span>}
         </p>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-2xl uppercase sm:text-3xl">
-          <Crest size={30} />
-          Arzyfa FC
-          <span className="text-mute">vs</span>
-          <span className="inline-flex size-[30px] items-center justify-center rounded-full bg-night font-display text-xs text-paper" aria-hidden="true">
-            {getInitials(match.opponentName)}
-          </span>
-          {match.opponentName}
+        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 font-display text-2xl uppercase sm:text-3xl">
+          {match.teams.map((team, index) => (
+            <span key={team.id} className="inline-flex items-center gap-2.5">
+              {index > 0 && <span className="mr-0.5 text-mute">{separator}</span>}
+              <TeamMark team={team} internal={format.internal} />
+              {teamDisplayName(team, format.internal)}
+            </span>
+          ))}
         </p>
         {match.notes && <p className="mt-2 text-sm text-mute">{match.notes}</p>}
       </div>

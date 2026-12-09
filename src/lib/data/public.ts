@@ -7,15 +7,8 @@
  */
 import { cacheLife, cacheTag } from "next/cache";
 import { createPublicServerClient, playerPhotoUrl } from "@/lib/supabase/server";
-import type {
-  AttendedMatch,
-  FootballPosition,
-  Match,
-  MatchResult,
-  PlayerSeason,
-  PublicPlayer,
-  RankedRow,
-} from "@/types/domain";
+import type { AttendedMatch, FootballPosition, MatchEvent, PlayerSeason, PublicPlayer, RankedRow } from "@/types/domain";
+import { MATCH_EVENT_SELECT, toMatchEvent, type MatchEventRow } from "./match-mapper";
 
 export const CACHE_TAGS = {
   matches: "matches",
@@ -44,7 +37,8 @@ function toPublicPlayer(row: PlayerRow): PublicPlayer {
   };
 }
 
-export async function getRecentResults(limit = 12): Promise<MatchResult[]> {
+/** Completed events that have scores, newest first (vs outside teams and internal). */
+export async function getRecentResults(limit = 12): Promise<MatchEvent[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CACHE_TAGS.matches);
@@ -53,27 +47,19 @@ export async function getRecentResults(limit = 12): Promise<MatchResult[]> {
 
   const { data, error } = await supabase
     .from("matches")
-    .select("id, match_date, opponent_name, venue, competition, match_type, is_home, goals_for, goals_against")
+    .select(MATCH_EVENT_SELECT)
     .eq("status", "completed")
-    .not("goals_for", "is", null)
     .order("match_date", { ascending: false })
-    .limit(limit);
+    .limit(limit * 2);
   logError("results", error);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    matchDate: row.match_date,
-    opponentName: row.opponent_name,
-    venue: row.venue,
-    competition: row.competition ?? undefined,
-    matchType: row.match_type ?? undefined,
-    isHome: row.is_home,
-    goalsFor: row.goals_for,
-    goalsAgainst: row.goals_against,
-  }));
+  return ((data ?? []) as unknown as MatchEventRow[])
+    .map(toMatchEvent)
+    .filter((event) => event.games.length > 0)
+    .slice(0, limit);
 }
 
-export async function getUpcomingMatches(limit = 6): Promise<Match[]> {
+export async function getUpcomingMatches(limit = 6): Promise<MatchEvent[]> {
   "use cache";
   cacheLife("hours");
   cacheTag(CACHE_TAGS.matches);
@@ -82,7 +68,7 @@ export async function getUpcomingMatches(limit = 6): Promise<Match[]> {
 
   const { data, error } = await supabase
     .from("matches")
-    .select("id, opponent_name, match_date, start_time, end_time, venue, match_type, competition, player_quota, notes, status")
+    .select(MATCH_EVENT_SELECT)
     .eq("status", "upcoming")
     .gte("match_date", todayInJakarta())
     .order("match_date", { ascending: true })
@@ -90,19 +76,7 @@ export async function getUpcomingMatches(limit = 6): Promise<Match[]> {
     .limit(limit);
   logError("upcoming", error);
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    opponentName: row.opponent_name,
-    matchDate: row.match_date,
-    startTime: row.start_time?.slice(0, 5) ?? undefined,
-    endTime: row.end_time?.slice(0, 5) ?? undefined,
-    venue: row.venue,
-    matchType: row.match_type,
-    competition: row.competition ?? undefined,
-    playerQuota: row.player_quota ?? undefined,
-    notes: row.notes ?? undefined,
-    status: row.status,
-  }));
+  return ((data ?? []) as unknown as MatchEventRow[]).map(toMatchEvent);
 }
 
 export async function getRankingYears(): Promise<number[]> {
@@ -184,9 +158,9 @@ export async function getPlayerHistory(playerId: string): Promise<{ seasons: Pla
 
   const { data, error } = await supabase.rpc("player_recent_matches", { p_profile_id: playerId, p_limit: 6 });
   logError("player_recent_matches", error);
-  const recentMatches = ((data ?? []) as Array<{ match_id: string; match_date: string; opponent_name: string; venue: string }>).map(
-    (row) => ({ id: row.match_id, matchDate: row.match_date, opponentName: row.opponent_name, venue: row.venue }),
-  );
+  const recentMatches: AttendedMatch[] = (
+    (data ?? []) as Array<{ match_id: string; match_date: string; format: AttendedMatch["format"]; teams: string[]; venue: string }>
+  ).map((row) => ({ id: row.match_id, matchDate: row.match_date, format: row.format, teams: row.teams ?? [], venue: row.venue }));
 
   return { seasons, recentMatches };
 }

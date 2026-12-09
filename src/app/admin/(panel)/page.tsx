@@ -2,6 +2,14 @@ import Link from "next/link";
 import { AdminPageHeader, Card, formatDate } from "@/components/admin/ui";
 import { buttonClasses } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/admin";
+import { matchTitle } from "@/lib/match-format";
+import type { MatchFormat } from "@/types/domain";
+
+const eventTitle = (match: { format: string; match_teams: unknown }) =>
+  matchTitle(
+    match.format as MatchFormat,
+    ((match.match_teams ?? []) as Array<{ name: string; position: number }>).sort((a, b) => a.position - b.position).map((team) => team.name),
+  );
 
 // Admin pages check the login on every request: allowed to wait (not instant).
 export const instant = false;
@@ -15,9 +23,9 @@ export default async function AdminOverviewPage() {
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase.from("profiles").select("id", { count: "exact", head: true }).in("status", ["approved", "active"]),
     supabase.from("matches").select("id", { count: "exact", head: true }).eq("status", "upcoming").gte("match_date", today),
-    supabase.from("matches").select("id, opponent_name, match_date, venue").eq("status", "upcoming").gte("match_date", today).order("match_date").limit(3),
+    supabase.from("matches").select("id, format, match_date, venue, match_teams(name, position)").eq("status", "upcoming").gte("match_date", today).order("match_date").limit(3),
     // Completed matches without any attendance yet
-    supabase.from("matches").select("id, opponent_name, match_date, match_attendance(count)").eq("status", "completed").order("match_date", { ascending: false }).limit(20),
+    supabase.from("matches").select("id, format, match_date, match_teams(name, position), match_attendance(count)").eq("status", "completed").order("match_date", { ascending: false }).limit(20),
   ]);
 
   const missingAttendance = (needAttendance.data ?? []).filter(
@@ -65,7 +73,7 @@ export default async function AdminOverviewPage() {
               {(nextMatches.data ?? []).map((match) => (
                 <li key={match.id}>
                   <Link href={`/admin/pertandingan/${match.id}`} className="flex justify-between gap-4 py-3 hover:text-brand-text">
-                    <span className="font-semibold">vs {match.opponent_name}</span>
+                    <span className="font-semibold">{eventTitle(match)}</span>
                     <span className="text-sm text-mute">{formatDate(match.match_date)}</span>
                   </Link>
                 </li>
@@ -84,7 +92,7 @@ export default async function AdminOverviewPage() {
                 {missingAttendance.slice(0, 5).map((match) => (
                   <li key={match.id}>
                     <Link href={`/admin/pertandingan/${match.id}/absensi`} className="flex justify-between gap-4 py-3 hover:text-brand-text">
-                      <span className="font-semibold">vs {match.opponent_name}</span>
+                      <span className="font-semibold">{eventTitle(match)}</span>
                       <span className="text-sm text-mute">{formatDate(match.match_date)}</span>
                     </Link>
                   </li>

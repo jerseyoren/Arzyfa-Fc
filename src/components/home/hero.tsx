@@ -1,12 +1,13 @@
 import Image from "next/image";
 import heroPhoto from "@/assets/photos/lineup-super-league.webp";
-import { Crest } from "@/components/layout/logo";
+import { TeamMark, teamDisplayName } from "@/components/matches/team-mark";
 import { ArrowIcon, ButtonLink } from "@/components/ui/button";
 import { Container, DisplayHeading } from "@/components/ui/primitives";
+import { matchFormats } from "@/lib/match-format";
 import { getDateParts } from "@/lib/utils";
-import type { Match } from "@/types/domain";
+import type { MatchEvent } from "@/types/domain";
 
-export function Hero({ nextMatch }: { nextMatch?: Match }) {
+export function Hero({ nextMatch }: { nextMatch?: MatchEvent }) {
   return (
     <section className="relative isolate flex min-h-[calc(100svh-72px)] flex-col justify-end overflow-hidden bg-night text-paper">
       <Image
@@ -46,8 +47,9 @@ export function Hero({ nextMatch }: { nextMatch?: Match }) {
   );
 }
 
-function NextMatchBar({ match }: { match: Match }) {
+function NextMatchBar({ match }: { match: MatchEvent }) {
   const { day, month, weekday } = getDateParts(match.matchDate);
+  const format = matchFormats[match.format];
   return (
     <div className="border-t border-paper/15 bg-night/85 backdrop-blur-sm">
       <Container className="grid gap-4 py-5 md:grid-cols-[auto_1fr_auto] md:items-center md:gap-10">
@@ -64,12 +66,18 @@ function NextMatchBar({ match }: { match: Match }) {
               </>
             )}
           </p>
-          <p className="flex items-center gap-3 font-display text-xl uppercase">
-            <Crest size={26} /> Arzyfa FC <span className="text-mute-dark">vs</span> {match.opponentName}
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-xl uppercase">
+            {match.teams.map((team, index) => (
+              <span key={team.id} className="inline-flex items-center gap-2">
+                {index > 0 && <span className="text-mute-dark">{match.teams.length === 2 ? "vs" : "·"}</span>}
+                <TeamMark team={team} internal={format.internal} size={24} onDark />
+                {teamDisplayName(team, format.internal)}
+              </span>
+            ))}
           </p>
         </div>
         <p className="text-sm text-mute-dark">
-          {match.venue} · {match.matchType}
+          {match.venue} · {format.label}
         </p>
       </Container>
     </div>
