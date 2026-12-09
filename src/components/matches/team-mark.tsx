@@ -1,37 +1,32 @@
 import { Crest } from "@/components/layout/logo";
+import { defaultTeamColor } from "@/lib/match-format";
 import { cn, getInitials } from "@/lib/utils";
 import type { MatchTeam } from "@/types/domain";
 
-/** Colors for internal teams (by name). Other names get a neutral circle with initials. */
-const teamColors: Record<string, string> = {
-  orange: "#FF6600",
-  oranye: "#FF6600",
-  biru: "#1E5BD7",
-  putih: "#FAFAF7",
-  hitam: "#0B0C0E",
-  merah: "#D7263D",
-  hijau: "#1F9D55",
-  kuning: "#F5C400",
-};
+type TeamLike = Pick<MatchTeam, "name" | "isArzyfa"> & Partial<Pick<MatchTeam, "logoUrl" | "color">>;
 
-export function teamColor(name: string): string | undefined {
-  return teamColors[name.trim().toLowerCase()];
+/** Internal team color: chosen by the admin, or guessed from its name */
+export function teamColor(team: TeamLike): string | undefined {
+  return team.color ?? defaultTeamColor(team.name) ?? undefined;
 }
 
-/** Team mark: Arzyfa crest, internal team color, or opponent initials */
-export function TeamMark({
-  team,
-  internal,
-  size = 30,
-  onDark = false,
-}: {
-  team: Pick<MatchTeam, "name" | "isArzyfa">;
-  internal: boolean;
-  size?: number;
-  onDark?: boolean;
-}) {
+/** Team mark: Arzyfa crest, opponent logo, internal team color, or initials */
+export function TeamMark({ team, internal, size = 30, onDark = false }: { team: TeamLike; internal: boolean; size?: number; onDark?: boolean }) {
   if (team.isArzyfa && !internal) return <Crest size={size} />;
-  const color = internal ? teamColor(team.name) : undefined;
+
+  if (!internal && team.logoUrl) {
+    return (
+      <span
+        className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-white"
+        style={{ width: size, height: size }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- logo from Supabase Storage, already resized to 256px webp */}
+        <img src={team.logoUrl} alt="" className="size-[86%] object-contain" />
+      </span>
+    );
+  }
+
+  const color = internal ? teamColor(team) : undefined;
   if (color) {
     return (
       <span
@@ -44,10 +39,7 @@ export function TeamMark({
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-display",
-        onDark ? "bg-night-line text-paper" : "bg-night text-paper",
-      )}
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-display", onDark ? "bg-night-line text-paper" : "bg-night text-paper")}
       style={{ width: size, height: size, fontSize: Math.max(10, size * 0.36) }}
     >
       {getInitials(team.name)}

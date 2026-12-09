@@ -52,3 +52,10 @@ export function playerPhotoUrl(path: string | null | undefined): string | undefi
   if (!config || !path) return undefined;
   return `${config.url}/storage/v1/object/public/player-photos/${path}`;
 }
+
+/** Public URL of an opponent logo (public team-logos bucket). */
+export function teamLogoUrl(path: string | null | undefined): string | undefined {
+  const config = getSupabaseConfig();
+  if (!config || !path) return undefined;
+  return `${config.url}/storage/v1/object/public/team-logos/${path}`;
+}

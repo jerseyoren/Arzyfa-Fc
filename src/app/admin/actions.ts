@@ -4,8 +4,9 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
 import { CACHE_TAGS } from "@/lib/data/public";
-import { formatOrder, gameStages, matchFormats } from "@/lib/match-format";
-import { normalizeWhatsApp, positionOptions, footOptions } from "@/lib/registration";
+import sharp from "sharp";
+import { defaultTeamColor, formatOrder, gameStages, matchFormats } from "@/lib/match-format";
+import { detectImageType, normalizeWhatsApp, positionOptions, footOptions } from "@/lib/registration";
 import { createSessionClient } from "@/lib/supabase/server";
 import type { AttendanceStatus, MatchStatus, MemberStatus } from "@/types/domain";
 
@@ -224,7 +225,27 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
   if (new Set(names.map((name) => name.toLowerCase())).size !== names.length) errors.teams = "Nama tim tidak boleh sama.";
 
   const arzyfaPosition = !info.internal && teamCount === 2 && text(formData, "arzyfaPosition") === "2" ? 2 : 1;
-  const desiredTeams = names.map((name, index) => ({ name, is_arzyfa: !info.internal && index === 0 }));
+  // Logo (opponents) and color (internal teams) per team, checked before anything is saved
+  const desiredTeams: Array<{ name: string; is_arzyfa: boolean; color: string | null; logoFile: File | null; removeLogo: boolean }> = [];
+  for (const [index, name] of names.entries()) {
+    const isArzyfa = !info.internal && index === 0;
+    let color: string | null = null;
+    let logoFile: File | null = null;
+    let removeLogo = false;
+    if (info.internal) {
+      const chosen = text(formData, `teamColor:${index}`);
+      color = /^#[0-9A-Fa-f]{6}$/.test(chosen) ? chosen.toUpperCase() : defaultTeamColor(name);
+    } else if (!isArzyfa) {
+      const entry = formData.get(`teamLogo:${index}`);
+      if (entry instanceof File && entry.size > 0) {
+        if (entry.size > LOGO_MAX_BYTES) errors[`team:${index}`] = "Logo maksimal 1,5 MB.";
+        else if (!detectImageType(new Uint8Array(await entry.slice(0, 12).arrayBuffer()))) errors[`team:${index}`] = "Logo harus gambar JPG, PNG, atau WEBP.";
+        else logoFile = entry;
+      }
+      removeLogo = text(formData, `teamLogoRemove:${index}`) === "1";
+    }
+    desiredTeams.push({ name, is_arzyfa: isArzyfa, color, logoFile, removeLogo });
+  }
   if (arzyfaPosition === 2) desiredTeams.reverse();
 
   // ---- Other fields ----
@@ -276,6 +297,32 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
   if (saved.error) return { ok: false, message: saved.error.message };
   const id = saved.data.id as string;
 
+  // ---- Opponent logos: new upload → library; otherwise reuse the library logo for that name ----
+  const logoPaths: Array<string | null> = [];
+  const opponentKeys = desiredTeams.filter((team) => !team.is_arzyfa && !info.internal).map((team) => team.name.toLowerCase());
+  const { data: library } = opponentKeys.length
+    ? await supabase.from("team_logos").select("name_key, logo_path").in("name_key", opponentKeys)
+    : { data: [] as Array<{ name_key: string; logo_path: string }> };
+  const libraryPaths = new Map((library ?? []).map((row) => [row.name_key, row.logo_path]));
+
+  for (const team of desiredTeams) {
+    if (team.is_arzyfa || info.internal) {
+      logoPaths.push(null);
+      continue;
+    }
+    const key = team.name.toLowerCase();
+    if (team.logoFile) {
+      const uploaded = await uploadTeamLogo(supabase, team.name, team.logoFile);
+      if (!uploaded.ok) return { ok: false, message: uploaded.message };
+      logoPaths.push(uploaded.path);
+    } else if (team.removeLogo) {
+      await supabase.from("team_logos").delete().eq("name_key", key);
+      logoPaths.push(null);
+    } else {
+      logoPaths.push(libraryPaths.get(key) ?? null);
+    }
+  }
+
   // ---- Sync teams ----
   const { data: existing } = await supabase.from("match_teams").select("id, position").eq("match_id", id).order("position");
   const existingTeams = existing ?? [];
@@ -290,7 +337,10 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
     }
     for (const team of existingTeams) {
       const desired = desiredTeams[team.position - 1]!;
-      const update = await supabase.from("match_teams").update({ name: desired.name, is_arzyfa: desired.is_arzyfa }).eq("id", team.id);
+      const update = await supabase
+        .from("match_teams")
+        .update({ name: desired.name, is_arzyfa: desired.is_arzyfa, color: desired.color, logo_path: logoPaths[team.position - 1] })
+        .eq("id", team.id);
       if (update.error) return { ok: false, message: update.error.message };
     }
   } else {
@@ -301,7 +351,16 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
     }
     const insert = await supabase
       .from("match_teams")
-      .insert(desiredTeams.map((team, index) => ({ match_id: id, name: team.name, is_arzyfa: team.is_arzyfa, position: index + 1 })));
+      .insert(
+        desiredTeams.map((team, index) => ({
+          match_id: id,
+          name: team.name,
+          is_arzyfa: team.is_arzyfa,
+          position: index + 1,
+          color: team.color,
+          logo_path: logoPaths[index],
+        })),
+      );
     if (insert.error) return { ok: false, message: insert.error.message };
   }
 
@@ -330,6 +389,40 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
   if (!matchId) redirect(teamCount > 2 ? `/admin/pertandingan/${id}/skor` : `/admin/pertandingan/${id}`);
   refresh();
   return { ok: true, message: "Pertandingan tersimpan." };
+}
+
+const LOGO_MAX_BYTES = 1.5 * 1024 * 1024;
+
+/**
+ * Opponent logo: resized to max 256x256 (aspect ratio kept, transparency kept),
+ * converted to WEBP, uploaded to the team-logos folder, and saved to the logo library
+ * so the same team name gets it automatically next time.
+ */
+async function uploadTeamLogo(supabase: AdminClient, teamName: string, file: File): Promise<{ ok: true; path: string } | { ok: false; message: string }> {
+  let webp: Buffer;
+  try {
+    webp = await sharp(Buffer.from(await file.arrayBuffer()))
+      .rotate()
+      .resize(256, 256, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 88 })
+      .toBuffer();
+  } catch {
+    return { ok: false, message: `Logo ${teamName} tidak bisa dibaca. Coba file lain.` };
+  }
+
+  const slug = teamName.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "tim";
+  const path = `${slug}-${Date.now().toString(36)}.webp`;
+  const upload = await supabase.storage.from("team-logos").upload(path, webp, { contentType: "image/webp", upsert: false });
+  if (upload.error) {
+    console.error("[admin] team logo upload failed:", upload.error.message);
+    return { ok: false, message: `Logo ${teamName} gagal diunggah.` };
+  }
+
+  const saved = await supabase
+    .from("team_logos")
+    .upsert({ name_key: teamName.toLowerCase(), name: teamName, logo_path: path }, { onConflict: "name_key" });
+  if (saved.error) console.error("[admin] logo library save failed:", saved.error.message);
+  return { ok: true, path };
 }
 
 export interface GameInput {

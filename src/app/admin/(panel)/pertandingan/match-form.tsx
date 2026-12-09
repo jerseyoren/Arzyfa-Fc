@@ -3,13 +3,19 @@
 import { useState } from "react";
 import { deleteMatch, saveMatch, type ActionState } from "@/app/admin/actions";
 import { FormMessage, SelectInput, SubmitButton, TextArea, TextInput, useActionForm } from "@/components/admin/form-controls";
-import { formatOrder, internalTeamSuggestions, matchFormats } from "@/lib/match-format";
+import { defaultTeamColor, formatOrder, internalTeamSuggestions, matchFormats } from "@/lib/match-format";
 import type { MatchFormat } from "@/types/domain";
+import { TeamField, type TeamDraft } from "./team-fields";
+
+export interface LogoLibraryEntry {
+  name: string;
+  url: string;
+}
 
 export interface MatchDefaults {
   format: MatchFormat;
-  /** Team names in order (external formats: includes "Arzyfa FC" at arzyfaPosition) */
-  teams: string[];
+  /** Teams in order (external formats: "Arzyfa FC" first; the real order is set by arzyfaPosition) */
+  teams: TeamDraft[];
   /** External formats: Arzyfa's position (1 = written first) */
   arzyfaPosition: number;
   matchDate: string;
@@ -27,7 +33,10 @@ export interface MatchDefaults {
 
 export const emptyMatch: MatchDefaults = {
   format: "sparring",
-  teams: ["Arzyfa FC", ""],
+  teams: [
+    { name: "Arzyfa FC", color: "#FF6600" },
+    { name: "", color: "#1E5BD7" },
+  ],
   arzyfaPosition: 1,
   matchDate: "",
   startTime: "",
@@ -47,22 +56,25 @@ const statusOptions = [
   { value: "cancelled", label: "Dibatalkan" },
 ];
 
-/** Team names that fit the chosen format (keeping names already typed where possible) */
-function teamsFor(format: MatchFormat, count: number, current: string[], currentFormat: MatchFormat): string[] {
+const draftFor = (name: string): TeamDraft => ({ name, color: defaultTeamColor(name) ?? "#6B7280" });
+
+/** Teams that fit the chosen format (keeping teams already filled in where possible) */
+function teamsFor(format: MatchFormat, count: number, current: TeamDraft[], currentFormat: MatchFormat): TeamDraft[] {
   const info = matchFormats[format];
   const wasInternal = matchFormats[currentFormat].internal;
   if (info.internal) {
     const base = wasInternal ? current : [];
-    return Array.from({ length: count }, (_, index) => base[index] ?? internalTeamSuggestions[index] ?? "");
+    return Array.from({ length: count }, (_, index) => base[index] ?? draftFor(internalTeamSuggestions[index] ?? ""));
   }
-  const opponents = wasInternal ? [] : current.filter((name) => name !== "Arzyfa FC");
-  return ["Arzyfa FC", ...Array.from({ length: count - 1 }, (_, index) => opponents[index] ?? "")];
+  const opponents = wasInternal ? [] : current.filter((team) => team.name !== "Arzyfa FC");
+  return [draftFor("Arzyfa FC"), ...Array.from({ length: count - 1 }, (_, index) => opponents[index] ?? draftFor(""))];
 }
 
-export function MatchForm({ matchId, defaults }: { matchId: string | null; defaults: MatchDefaults }) {
+export function MatchForm({ matchId, defaults, logoLibrary = [] }: { matchId: string | null; defaults: MatchDefaults; logoLibrary?: LogoLibraryEntry[] }) {
   const { state, pending, onSubmit } = useActionForm((formData) => saveMatch(matchId, null, formData));
   const [format, setFormat] = useState<MatchFormat>(defaults.format);
-  const [teams, setTeams] = useState<string[]>(defaults.teams);
+  const [teams, setTeams] = useState<TeamDraft[]>(defaults.teams);
+  const libraryByName = new Map(logoLibrary.map((entry) => [entry.name.toLowerCase(), entry.url]));
   const [arzyfaPosition, setArzyfaPosition] = useState(defaults.arzyfaPosition);
   const [status, setStatus] = useState(defaults.status);
   const [deleteState, setDeleteState] = useState<ActionState>(null);
@@ -86,12 +98,13 @@ export function MatchForm({ matchId, defaults }: { matchId: string | null; defau
   };
 
   // Display order for the two-team score fields
+  const names = teams.map((team) => team.name);
   const orderedTeams =
     !info.internal && info.maxTeams === 2
       ? arzyfaPosition === 1
-        ? [teams[0] ?? "Arzyfa FC", teams[1] ?? ""]
-        : [teams[1] ?? "", teams[0] ?? "Arzyfa FC"]
-      : teams;
+        ? [names[0] ?? "Arzyfa FC", names[1] ?? ""]
+        : [names[1] ?? "", names[0] ?? "Arzyfa FC"]
+      : names;
 
   return (
     <form onSubmit={onSubmit} className="space-y-8">
@@ -139,26 +152,29 @@ export function MatchForm({ matchId, defaults }: { matchId: string | null; defau
             })}
           />
         )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {teams.map((name, index) => {
-            const isArzyfaSlot = !info.internal && index === 0;
+        <div className="grid gap-3 sm:grid-cols-2">
+          {teams.map((team, index) => {
+            const locked = !info.internal && index === 0;
             return (
-              <TextInput
+              <TeamField
                 key={`${format}-${index}`}
-                id={`team-${index}`}
-                name={`team:${index}`}
-                label={isArzyfaSlot ? "Tim kita" : info.internal ? `Tim internal ${index + 1}` : `Tim lawan ${index}`}
-                value={name}
-                readOnly={isArzyfaSlot}
-                list={info.internal ? "internal-teams" : undefined}
-                placeholder={info.internal ? "mis. Orange" : "Nama tim lawan"}
-                onChange={(event) => setTeams((current) => current.map((value, i) => (i === index ? event.target.value : value)))}
+                index={index}
+                label={locked ? "Tim kita" : info.internal ? `Tim internal ${index + 1}` : `Tim lawan ${index}`}
+                team={team}
+                internal={info.internal}
+                locked={locked}
+                libraryLogo={libraryByName.get(team.name.trim().toLowerCase())}
                 error={errors[`team:${index}`]}
-                required
+                onChange={(patch) => setTeams((current) => current.map((value, i) => (i === index ? { ...value, ...patch } : value)))}
               />
             );
           })}
         </div>
+        <datalist id="opponent-teams">
+          {logoLibrary.map((entry) => (
+            <option key={entry.name} value={entry.name} />
+          ))}
+        </datalist>
         <datalist id="internal-teams">
           {internalTeamSuggestions.map((name) => (
             <option key={name} value={name} />

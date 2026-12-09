@@ -137,3 +137,23 @@ export function championOf(teams: MatchTeam[], games: MatchGame[]): MatchTeam | 
   if (games.length === 0) return null;
   return computeStandings(teams, games)[0]?.team ?? null;
 }
+
+/** Quick color picks for internal teams */
+export const teamColorPresets: Array<{ name: string; hex: string }> = [
+  { name: "Orange", hex: "#FF6600" },
+  { name: "Biru", hex: "#1E5BD7" },
+  { name: "Putih", hex: "#FAFAF7" },
+  { name: "Hitam", hex: "#0B0C0E" },
+  { name: "Merah", hex: "#D7263D" },
+  { name: "Hijau", hex: "#1F9D55" },
+  { name: "Kuning", hex: "#F5C400" },
+  { name: "Ungu", hex: "#7B3FE4" },
+];
+
+/** Default color from the team name (Orange → orange, etc.), or null */
+export function defaultTeamColor(name: string): string | null {
+  const key = name.trim().toLowerCase().replace(/^tim\s+/, "");
+  const aliases: Record<string, string> = { oranye: "orange" };
+  const match = teamColorPresets.find((preset) => preset.name.toLowerCase() === (aliases[key] ?? key));
+  return match?.hex ?? null;
+}

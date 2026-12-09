@@ -34,6 +34,10 @@ export interface MatchTeam {
   isArzyfa: boolean;
   /** Display order (1 = written first / home team) */
   position: number;
+  /** Opponent logo (public URL) */
+  logoUrl?: string;
+  /** Internal team color, #RRGGBB */
+  color?: string;
 }
 
 export interface MatchGame {

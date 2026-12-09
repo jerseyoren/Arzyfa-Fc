@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { AdminPageHeader, Card } from "@/components/admin/ui";
 import { buttonClasses } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth/admin";
-import { MATCH_EVENT_SELECT, toMatchEvent, type MatchEventRow } from "@/lib/data/match-mapper";
-import { matchFormats, matchTitle } from "@/lib/match-format";
+import { MATCH_EVENT_SELECT, getLogoLibrary, toMatchEvent, type MatchEventRow } from "@/lib/data/match-mapper";
+import { defaultTeamColor, matchFormats, matchTitle } from "@/lib/match-format";
 import { MatchForm } from "../match-form";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
@@ -15,16 +15,24 @@ export const metadata = { title: "Edit pertandingan" };
 export default async function EditMatchPage({ params }: PageProps<"/admin/pertandingan/[id]">) {
   const { id } = await params;
   const { supabase } = await requireAdmin();
-  const { data } = await supabase.from("matches").select(MATCH_EVENT_SELECT).eq("id", id).maybeSingle();
+  const [{ data }, logoLibrary] = await Promise.all([
+    supabase.from("matches").select(MATCH_EVENT_SELECT).eq("id", id).maybeSingle(),
+    getLogoLibrary(supabase),
+  ]);
   if (!data) notFound();
   const event = toMatchEvent(data as unknown as MatchEventRow);
   const info = matchFormats[event.format];
 
   // Form shape: external formats put "Arzyfa FC" first; the order is set by arzyfaPosition
   const arzyfaTeam = event.teams.find((team) => team.isArzyfa);
-  const teamNames = info.internal
-    ? event.teams.map((team) => team.name)
-    : ["Arzyfa FC", ...event.teams.filter((team) => !team.isArzyfa).map((team) => team.name)];
+  const toDraft = (team: (typeof event.teams)[number]) => ({
+    name: team.name,
+    color: team.color ?? defaultTeamColor(team.name) ?? "#6B7280",
+    logoUrl: team.logoUrl,
+  });
+  const teamDrafts = info.internal
+    ? event.teams.map(toDraft)
+    : [{ name: "Arzyfa FC", color: "#FF6600" }, ...event.teams.filter((team) => !team.isArzyfa).map(toDraft)];
 
   // Two-team formats: total score per team, in display order
   const scores: [string, string] = ["", ""];
@@ -60,9 +68,10 @@ export default async function EditMatchPage({ params }: PageProps<"/admin/pertan
       <Card>
         <MatchForm
           matchId={event.id}
+          logoLibrary={logoLibrary}
           defaults={{
             format: event.format,
-            teams: teamNames,
+            teams: teamDrafts,
             arzyfaPosition: arzyfaTeam?.position === 2 ? 2 : 1,
             matchDate: event.matchDate,
             startTime: event.startTime ?? "",

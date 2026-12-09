@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   experimental: {
     serverActions: {
-      // Profile photos max 2 MB + room for the form's other data
-      bodySizeLimit: "3mb",
+      // Profile photo (max 2 MB) or up to 3 opponent logos (max 1.5 MB each), plus the other form fields
+      bodySizeLimit: "6mb",
     },
   },
   partialPrefetching: true,

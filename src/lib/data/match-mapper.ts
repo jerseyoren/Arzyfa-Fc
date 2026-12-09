@@ -1,8 +1,10 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { teamLogoUrl } from "@/lib/supabase/server";
 import type { MatchEvent, MatchFormat, MatchStatus } from "@/types/domain";
 
 /** Columns fetched for one event, including its teams and games */
 export const MATCH_EVENT_SELECT =
-  "id, format, match_date, start_time, end_time, venue, competition, player_quota, notes, status, match_teams(id, name, is_arzyfa, position), match_games(id, home_team_id, away_team_id, home_score, away_score, stage, game_order)";
+  "id, format, match_date, start_time, end_time, venue, competition, player_quota, notes, status, match_teams(id, name, is_arzyfa, position, logo_path, color), match_games(id, home_team_id, away_team_id, home_score, away_score, stage, game_order)";
 
 export interface MatchEventRow {
   id: string;
@@ -15,7 +17,7 @@ export interface MatchEventRow {
   player_quota: number | null;
   notes: string | null;
   status: MatchStatus;
-  match_teams: Array<{ id: string; name: string; is_arzyfa: boolean; position: number }> | null;
+  match_teams: Array<{ id: string; name: string; is_arzyfa: boolean; position: number; logo_path: string | null; color: string | null }> | null;
   match_games: Array<{
     id: string;
     home_team_id: string;
@@ -25,6 +27,12 @@ export interface MatchEventRow {
     stage: string | null;
     game_order: number;
   }> | null;
+}
+
+/** Logo library (all opponents that already have a logo) for the admin form */
+export async function getLogoLibrary(supabase: SupabaseClient): Promise<Array<{ name: string; url: string }>> {
+  const { data } = await supabase.from("team_logos").select("name, logo_path").order("name");
+  return ((data ?? []) as Array<{ name: string; logo_path: string }>).map((row) => ({ name: row.name, url: teamLogoUrl(row.logo_path)! }));
 }
 
 export function toMatchEvent(row: MatchEventRow): MatchEvent {
@@ -40,7 +48,14 @@ export function toMatchEvent(row: MatchEventRow): MatchEvent {
     notes: row.notes ?? undefined,
     status: row.status,
     teams: (row.match_teams ?? [])
-      .map((team) => ({ id: team.id, name: team.name, isArzyfa: team.is_arzyfa, position: team.position }))
+      .map((team) => ({
+        id: team.id,
+        name: team.name,
+        isArzyfa: team.is_arzyfa,
+        position: team.position,
+        logoUrl: teamLogoUrl(team.logo_path),
+        color: team.color ?? undefined,
+      }))
       .sort((a, b) => a.position - b.position),
     games: (row.match_games ?? [])
       .map((game) => ({
