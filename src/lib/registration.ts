@@ -3,6 +3,14 @@
  *  - in the browser (so errors show up immediately)
  *  - on the server (the real check; browser checks can be bypassed)
  */
+import {
+  normalizeMemberCode,
+  orderTotal,
+  validateJersey,
+  type JerseyField,
+  type MembershipOffer,
+  type ValidJersey,
+} from "@/lib/membership";
 import type { DominantFoot, FootballPosition } from "@/types/domain";
 
 export const positionOptions: Array<{ value: FootballPosition; label: string }> = [
@@ -32,7 +40,11 @@ export type RegistrationField =
   | "position"
   | "dominantFoot"
   | "photo"
-  | "reason";
+  | "reason"
+  | "category"
+  | "memberCode"
+  | "paymentMethod"
+  | JerseyField;
 
 export type FieldErrors = Partial<Record<RegistrationField, string>>;
 
@@ -133,6 +145,106 @@ export function validateRegistration(
   };
 }
 
+export interface ApplicationInput extends RegistrationInput {
+  categoryId: string;
+  memberCode: string;
+  paymentMethod: string;
+  jerseyType: string;
+  jerseySize: string;
+  jerseyName: string;
+  jerseyNumber: string;
+}
+
+export interface ValidApplication {
+  categoryId: string;
+  categoryName: string;
+  isRenewal: boolean;
+  fullName: string;
+  whatsapp: string;
+  /** Only for new members */
+  person: Omit<ValidRegistration, "fullName" | "whatsapp"> | null;
+  jersey: ValidJersey | null;
+  memberCode: string | null;
+  paymentMethod: string;
+  amount: number;
+  fee: number;
+  total: number;
+}
+
+/**
+ * Checks the whole application: category → (renewal: old member number | new: personal data + photo
+ * + jersey if the package includes one) → payment method. The price comes from `offer`
+ * (on the server: freshly read from the database, not from the browser).
+ */
+export function validateApplication(
+  input: ApplicationInput,
+  offer: MembershipOffer,
+  today: Date,
+): { errors: FieldErrors; data: ValidApplication | null } {
+  const category = offer.categories.find((item) => item.id === input.categoryId);
+  if (!category) return { errors: { category: "Pilih kategori member." }, data: null };
+
+  let errors: FieldErrors = {};
+  let person: ValidApplication["person"] = null;
+  let jersey: ValidJersey | null = null;
+  let memberCode: string | null = null;
+  let fullName = "";
+  let whatsapp: string | null = null;
+
+  if (category.isRenewal) {
+    // Renewal: only name, WhatsApp, and the old member number
+    const result = validateRegistration(
+      { ...input, birthDate: "2000-01-01", city: "Renewal", position: "MID", dominantFoot: "kanan", photo: { size: 1, type: "image/jpeg" } },
+      today,
+    );
+    errors = { fullName: result.errors.fullName, whatsapp: result.errors.whatsapp, reason: result.errors.reason };
+    fullName = result.data?.fullName ?? "";
+    whatsapp = result.data?.whatsapp ?? null;
+    memberCode = normalizeMemberCode(input.memberCode);
+    if (!input.memberCode.trim()) errors.memberCode = "Nomor member lama wajib diisi.";
+    else if (!memberCode) errors.memberCode = "Format nomor member: ARZYFA-00012.";
+  } else {
+    const result = validateRegistration(input, today);
+    errors = { ...result.errors };
+    if (result.data) {
+      const { fullName: name, whatsapp: phone, ...rest } = result.data;
+      fullName = name;
+      whatsapp = phone;
+      person = rest;
+    }
+    if (category.includesJersey) {
+      const jerseyResult = validateJersey(input);
+      errors = { ...errors, ...jerseyResult.errors };
+      jersey = jerseyResult.data;
+    }
+  }
+
+  const method = offer.methods.find((item) => item.code === input.paymentMethod);
+  if (!method) errors.paymentMethod = "Pilih metode pembayaran.";
+
+  for (const key of Object.keys(errors) as RegistrationField[]) if (!errors[key]) delete errors[key];
+  if (Object.keys(errors).length > 0 || !method || !whatsapp) return { errors, data: null };
+
+  const { amount, fee, total } = orderTotal(category, method);
+  return {
+    errors,
+    data: {
+      categoryId: category.id,
+      categoryName: category.name,
+      isRenewal: category.isRenewal,
+      fullName,
+      whatsapp,
+      person,
+      jersey,
+      memberCode,
+      paymentMethod: method.code,
+      amount,
+      fee,
+      total,
+    },
+  };
+}
+
 /** Checks a file's real contents (not just its name) to make sure it's a JPG/PNG/WEBP image. */
 export function detectImageType(bytes: Uint8Array): (typeof PHOTO_TYPES)[number] | null {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
@@ -144,3 +256,12 @@ export function detectImageType(bytes: Uint8Array): (typeof PHOTO_TYPES)[number]
 
 /** sessionStorage key for the applicant name (shown on the confirmation page; gone when the tab closes). */
 export const APPLICANT_STORAGE_KEY = "arzyfa:applicant";
+
+/** What the confirmation page shows (stored in sessionStorage, gone when the tab closes) */
+export interface ApplicantSummary {
+  name: string;
+  category: string;
+  total: number;
+  method: string;
+  isRenewal: boolean;
+}

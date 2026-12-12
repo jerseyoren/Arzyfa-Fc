@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import squadPhoto from "@/assets/photos/squad-studio.webp";
 import huddlePhoto from "@/assets/photos/team-huddle.webp";
-import { clubFacts } from "@/components/home/club-intro";
+import { ClubFactsList } from "@/components/home/club-intro";
 import { Ecosystem } from "@/components/home/ecosystem";
 import { Gallery } from "@/components/home/gallery";
 import { JoinCta } from "@/components/home/join-cta";
 import { PastPartners } from "@/components/sponsors/past-partners";
 import { SponsorMarquee } from "@/components/sponsors/sponsor-marquee";
 import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
+import { getSiteContent } from "@/lib/content/get";
 import { siteConfig } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -16,7 +17,14 @@ export const metadata: Metadata = {
   description: "Tentang Arzyfa FC, klub sepak bola komunitas dari Bogor yang bertanding di Mini Soccer Super League.",
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const [clubFacts, sponsors, pastPartners, gallery, join] = await Promise.all([
+    getSiteContent("club_facts"),
+    getSiteContent("sponsors"),
+    getSiteContent("past_partners"),
+    getSiteContent("gallery"),
+    getSiteContent("join"),
+  ]);
   return (
     <>
       <section className="relative isolate overflow-hidden bg-night text-paper">
@@ -63,22 +71,17 @@ export default function AboutPage() {
 
         <Container className="mt-20">
           <h2 className="font-display text-4xl uppercase">Profil klub</h2>
-          <dl className="mt-6 border-t-2 border-night">
-            {clubFacts.map((fact) => (
-              <div key={fact.label} className="grid grid-cols-[140px_1fr] gap-6 border-b border-paper-line py-5 sm:grid-cols-[220px_1fr]">
-                <dt className="text-sm text-mute">{fact.label}</dt>
-                <dd className="font-semibold">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-6">
+            <ClubFactsList facts={clubFacts} labelWidth="wide" />
+          </div>
         </Container>
       </section>
 
       <Ecosystem />
-      <SponsorMarquee />
-      <PastPartners />
-      <Gallery />
-      <JoinCta />
+      <SponsorMarquee content={sponsors} />
+      <PastPartners content={pastPartners} />
+      <Gallery content={gallery} />
+      <JoinCta content={join} />
     </>
   );
 }

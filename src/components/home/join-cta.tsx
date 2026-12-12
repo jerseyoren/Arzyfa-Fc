@@ -1,8 +1,8 @@
-import Image from "next/image";
-import jacketsPhoto from "@/assets/photos/squad-jackets.webp";
+import { ContentImage } from "@/components/content/content-image";
 import { Parallax } from "@/components/motion/parallax";
 import { ArrowIcon, ButtonLink } from "@/components/ui/button";
 import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
+import type { JoinContent } from "@/lib/content/schema";
 import { formatMemberId } from "@/lib/utils";
 
 interface Step {
@@ -17,26 +17,30 @@ const steps: Step[] = [
   { title: "Disetujui", text: "Kamu dapat nomor member resmi, misalnya", memberId: formatMemberId(156) },
 ];
 
-export function JoinCta() {
+export function JoinCta({ content }: { content: JoinContent }) {
   return (
     <section className="relative isolate overflow-hidden bg-night text-paper">
       <Parallax speed={0.15} className="-z-10 opacity-45">
-        <Image src={jacketsPhoto} alt="" fill placeholder="blur" sizes="100vw" className="object-cover object-[center_35%]" />
+        <ContentImage image={content.image} alt="" fill sizes="100vw" className="object-cover object-[center_35%]" />
       </Parallax>
       <div className="absolute inset-0 -z-10 bg-linear-to-r from-night via-night/85 to-night/30" aria-hidden="true" />
       <div className="absolute inset-x-0 bottom-0 -z-10 h-1/3 bg-linear-to-t from-night to-transparent" aria-hidden="true" />
 
       <Container className="grid gap-12 py-24 sm:py-32 lg:grid-cols-[1.1fr_1fr] lg:items-end">
         <div>
-          <Kicker onDark>Pendaftaran member</Kicker>
+          <Kicker onDark>{content.kicker}</Kicker>
           <DisplayHeading className="mt-5 text-6xl sm:text-7xl lg:text-8xl">
-            Pendaftaran
-            <br />
-            <span className="text-brand">dibuka.</span>
+            {content.titleLine1}
+            {content.titleHighlight && (
+              <>
+                <br />
+                <span className="text-brand">{content.titleHighlight}</span>
+              </>
+            )}
           </DisplayHeading>
-          <p className="mt-6 max-w-sm text-paper/75">Gratis. Terbuka untuk pemula sampai pemain berpengalaman.</p>
+          <p className="mt-6 max-w-sm text-paper/75">{content.subtitle}</p>
           <ButtonLink href="/daftar" className="mt-10">
-            Daftar member <ArrowIcon />
+            {content.cta} <ArrowIcon />
           </ButtonLink>
         </div>
 

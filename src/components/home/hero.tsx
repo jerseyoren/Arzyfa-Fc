@@ -1,21 +1,20 @@
-import Image from "next/image";
-import heroPhoto from "@/assets/photos/lineup-super-league.webp";
+import { ContentImage } from "@/components/content/content-image";
 import { TeamMark, teamDisplayName } from "@/components/matches/team-mark";
 import { ArrowIcon, ButtonLink } from "@/components/ui/button";
 import { Container, DisplayHeading } from "@/components/ui/primitives";
 import { matchFormats } from "@/lib/match-format";
 import { getDateParts } from "@/lib/utils";
+import type { HeroContent } from "@/lib/content/schema";
 import type { MatchEvent } from "@/types/domain";
 
-export function Hero({ nextMatch }: { nextMatch?: MatchEvent }) {
+export function Hero({ nextMatch, content }: { nextMatch?: MatchEvent; content: HeroContent }) {
   return (
     <section className="relative isolate flex min-h-[calc(100svh-72px)] flex-col justify-end overflow-hidden bg-night text-paper">
-      <Image
-        src={heroPhoto}
-        alt="Skuad Arzyfa FC berfoto bersama sebelum laga Mini Soccer Super League"
+      <ContentImage
+        image={content.image}
+        alt={content.imageAlt}
         fill
         preload
-        placeholder="blur"
         sizes="100vw"
         className="-z-10 object-cover object-[center_30%]"
       />
@@ -23,21 +22,25 @@ export function Hero({ nextMatch }: { nextMatch?: MatchEvent }) {
       <div className="absolute inset-0 -z-10 bg-linear-to-r from-night/70 to-transparent" aria-hidden="true" />
 
       <Container className="pb-12 pt-32 sm:pb-16">
-        <p className="text-xs font-bold uppercase tracking-[0.24em] text-brand">Bogor · Mini Soccer Super League</p>
+        <p className="text-xs font-bold uppercase tracking-[0.24em] text-brand">{content.kicker}</p>
         <DisplayHeading as="h1" className="mt-5 text-[clamp(4rem,13vw,10.5rem)]">
-          Hometown
-          <br />
-          Boys.
+          {content.titleLine1}
+          {content.titleLine2 && (
+            <>
+              <br />
+              {content.titleLine2}
+            </>
+          )}
         </DisplayHeading>
         <p className="mt-6 max-w-md text-lg leading-relaxed text-paper/80">
-          Arzyfa FC, klub sepak bola komunitas dari Bogor. Pendaftaran member dibuka untuk semua level.
+          {content.intro}
         </p>
         <div className="mt-9 flex flex-col gap-3 sm:flex-row">
           <ButtonLink href="/daftar">
-            Daftar member <ArrowIcon />
+            {content.primaryCta} <ArrowIcon />
           </ButtonLink>
           <ButtonLink href="#hasil" variant="outline-light">
-            Hasil pertandingan
+            {content.secondaryCta}
           </ButtonLink>
         </div>
       </Container>

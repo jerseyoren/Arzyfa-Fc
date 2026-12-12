@@ -8,26 +8,38 @@ import { Results } from "@/components/home/results";
 import { TopPlayers } from "@/components/home/top-players";
 import { PastPartners } from "@/components/sponsors/past-partners";
 import { SponsorMarquee } from "@/components/sponsors/sponsor-marquee";
+import { getSiteContent } from "@/lib/content/get";
 import { getLeaderboard, getRankingYears, getRecentResults, getUpcomingMatches } from "@/lib/data/public";
 
 /** Homepage: all data comes from the database (cached, refreshed when an admin saves changes). */
 export default async function HomePage() {
-  const [matches, results, years] = await Promise.all([getUpcomingMatches(), getRecentResults(), getRankingYears()]);
+  const [matches, results, years, hero, sponsors, pastPartners, clubIntro, clubFacts, gallery, join] = await Promise.all([
+    getUpcomingMatches(),
+    getRecentResults(),
+    getRankingYears(),
+    getSiteContent("hero"),
+    getSiteContent("sponsors"),
+    getSiteContent("past_partners"),
+    getSiteContent("club_intro"),
+    getSiteContent("club_facts"),
+    getSiteContent("gallery"),
+    getSiteContent("join"),
+  ]);
   const rankingYear = years[0] ?? null;
   const topPlayers = rankingYear ? (await getLeaderboard(rankingYear)).slice(0, 5) : [];
 
   return (
     <>
-      <Hero nextMatch={matches[0]} />
-      <SponsorMarquee />
-      <PastPartners />
-      <ClubIntro />
+      <Hero nextMatch={matches[0]} content={hero} />
+      <SponsorMarquee content={sponsors} />
+      <PastPartners content={pastPartners} />
+      <ClubIntro content={clubIntro} facts={clubFacts} />
       <Results results={results} />
       <Fixtures matches={matches} />
       {topPlayers.length > 0 && <TopPlayers rows={topPlayers} year={rankingYear} />}
       <Ecosystem />
-      <Gallery />
-      <JoinCta />
+      <Gallery content={gallery} />
+      <JoinCta content={join} />
     </>
   );
 }

@@ -7,8 +7,10 @@ import { cn } from "@/lib/utils";
 const items = [
   { href: "/admin", label: "Ringkasan" },
   { href: "/admin/pendaftaran", label: "Pendaftaran" },
+  { href: "/admin/keanggotaan", label: "Kategori & harga" },
   { href: "/admin/member", label: "Member" },
   { href: "/admin/pertandingan", label: "Pertandingan" },
+  { href: "/admin/konten", label: "Konten situs" },
 ];
 
 export function AdminNav() {
