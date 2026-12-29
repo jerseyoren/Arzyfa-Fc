@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import { submitRegistration } from "@/app/(site)/daftar/actions";
+import { CategoryCards } from "@/components/registration/category-cards";
 import { ArrowIcon, Button } from "@/components/ui/button";
 import {
   JERSEY_NAME_MAX,
@@ -150,52 +151,15 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-8" aria-describedby={formMessage ? "form-message" : undefined}>
-      <FieldGroup title="1. Pilih kategori">
-        <div role="radiogroup" aria-label="Kategori member" aria-describedby={errors.category ? "category-error" : undefined} className="grid gap-3 sm:grid-cols-2">
-          {offer.categories.map((item, index) => {
-            const selected = item.id === values.categoryId;
-            return (
-              <label
-                key={item.id}
-                className={cn(
-                  "relative flex cursor-pointer flex-col rounded-2xl border-2 p-5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand",
-                  selected ? "border-brand bg-brand/5" : "border-paper-line bg-paper hover:border-night/40",
-                )}
-              >
-                <input
-                  id={index === 0 ? "field-category" : undefined}
-                  type="radio"
-                  name="categoryId"
-                  aria-label={`${item.name}, ${formatRupiah(item.price)}`}
-                  value={item.id}
-                  checked={selected}
-                  onChange={() => update("categoryId")(item.id)}
-                  className="sr-only"
-                />
-                <span className="flex items-start justify-between gap-3">
-                  <span className="font-display text-2xl uppercase leading-none">{item.name}</span>
-                  <span
-                    aria-hidden="true"
-                    className={cn("mt-0.5 size-5 shrink-0 rounded-full border-2", selected ? "border-brand bg-brand shadow-[inset_0_0_0_3px_white]" : "border-paper-line bg-white")}
-                  />
-                </span>
-                <span className="mt-2 font-display text-3xl text-brand-text">{formatRupiah(item.price)}</span>
-                <span className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-mute">
-                  {item.isRenewal ? "Member lama · tanpa jersey" : item.includesJersey ? "Termasuk jersey" : "Tanpa jersey"}
-                </span>
-                {item.includes.length > 0 && (
-                  <ul className="mt-3 flex flex-wrap gap-1.5">
-                    {item.includes.map((thing) => (
-                      <li key={thing} className="rounded-full bg-white px-2.5 py-1 text-xs font-medium ring-1 ring-paper-line">
-                        {thing}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </label>
-            );
-          })}
-        </div>
+      <fieldset className="space-y-6">
+        <legend className="mb-6 font-display text-3xl uppercase sm:text-4xl">1. Pilih kategori</legend>
+        <CategoryCards
+          categories={offer.categories}
+          season={offer.settings.season}
+          value={values.categoryId}
+          onChange={update("categoryId")}
+          describedBy={errors.category ? "category-error" : undefined}
+        />
         <ErrorText id="category-error" message={errors.category} />
         {offer.settings.terms.length > 0 && (
           <ul className="space-y-1.5 border-t border-paper-line pt-5 text-sm text-mute">
@@ -209,7 +173,7 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
             ))}
           </ul>
         )}
-      </FieldGroup>
+      </fieldset>
 
       {category?.isRenewal && (
         <FieldGroup title="2. Data member lama">
