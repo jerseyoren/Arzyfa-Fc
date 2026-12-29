@@ -70,6 +70,10 @@ export function CategoryCards({
         return (
           <label
             key={item.id}
+            // Second half of a double click: ignore it, or it would undo the choice just made
+            onClick={(event) => {
+              if (event.detail > 1) event.preventDefault();
+            }}
             className={cn(
               "relative isolate flex cursor-pointer flex-col overflow-hidden rounded-[1.75rem] transition duration-300 ease-out motion-reduce:transition-none",
               "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand motion-safe:hover:-translate-y-1",
@@ -94,6 +98,10 @@ export function CategoryCards({
               value={item.id}
               checked={selected}
               onChange={() => onChange(item.id)}
+              // Clicking the chosen card again clears the choice
+              onClick={() => {
+                if (selected) onChange("");
+              }}
               className="sr-only"
             />
 

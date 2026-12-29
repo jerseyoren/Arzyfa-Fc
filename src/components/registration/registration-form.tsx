@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { submitRegistration } from "@/app/(site)/daftar/actions";
 import { CategoryCards } from "@/components/registration/category-cards";
 import { ArrowIcon, Button } from "@/components/ui/button";
@@ -72,6 +72,7 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const categorySection = useRef<HTMLFieldSetElement>(null);
 
   const category = offer.categories.find((item) => item.id === values.categoryId) ?? null;
   const method = offer.methods.find((item) => item.code === values.paymentMethod) ?? null;
@@ -89,6 +90,32 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
     const errorKey = field === "categoryId" ? "category" : field;
     if (errors[errorKey as RegistrationField]) setErrors((current) => ({ ...current, [errorKey]: undefined }));
   };
+
+  // Clicking an empty part of the page clears the chosen category. The rest of the form is left
+  // out: filling in a field (or tapping away to close the phone keyboard) must not undo the choice.
+  const hasCategory = values.categoryId !== "";
+  useEffect(() => {
+    if (!hasCategory || isPending) return;
+    let wasTyping = false;
+    const onPointerDown = () => {
+      wasTyping = document.activeElement?.matches("input:not([type=radio], [type=checkbox]), select, textarea") ?? false;
+    };
+    const onClick = (event: MouseEvent) => {
+      const section = categorySection.current;
+      if (!section || wasTyping || window.getSelection()?.isCollapsed === false) return;
+      // The path is fixed when the click starts, so it still works if the clicked element was just removed
+      const path = event.composedPath();
+      const inRestOfForm = section.form !== null && path.includes(section.form) && !path.includes(section);
+      const onControl = path.some((node) => node instanceof Element && node.matches("a, button, label, input"));
+      if (!inRestOfForm && !onControl) setValues((current) => ({ ...current, categoryId: "" }));
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("click", onClick);
+    };
+  }, [hasCategory, isPending]);
 
   const onPhotoChange = (file: File | null) => {
     setPhoto(file);
@@ -151,7 +178,7 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-8" aria-describedby={formMessage ? "form-message" : undefined}>
-      <fieldset className="space-y-6">
+      <fieldset ref={categorySection} className="space-y-6">
         <legend className="mb-6 font-display text-3xl uppercase sm:text-4xl">1. Pilih kategori</legend>
         <CategoryCards
           categories={offer.categories}
