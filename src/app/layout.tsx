@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Archivo } from "next/font/google";
-import { isSitePublic, siteConfig } from "@/lib/site-config";
+import { getSiteUrl, isSitePublic, siteConfig } from "@/lib/site-config";
 import "./globals.css";
 
 const anton = Anton({
@@ -15,11 +15,16 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
+  metadataBase: getSiteUrl(),
   title: {
     default: `${siteConfig.name}: ${siteConfig.motto}`,
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  // "./" = each page's own address, so the vercel.app copy is not listed as a duplicate
+  alternates: { canonical: "./" },
+  openGraph: { siteName: siteConfig.name, locale: "id_ID", type: "website", url: "./" },
+  twitter: { card: "summary_large_image" },
   // Until launch, the site must not appear on Google. Set SITE_PUBLIC=true when it goes public.
   robots: isSitePublic() ? undefined : { index: false, follow: false },
 };

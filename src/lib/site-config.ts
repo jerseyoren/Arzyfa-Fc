@@ -41,6 +41,15 @@ export function getAdminWhatsAppNumber(): string | null {
 }
 
 /**
+ * The site's main address. Vercel fills VERCEL_PROJECT_PRODUCTION_URL with the custom
+ * domain once one is connected, so nothing here changes when the domain does.
+ */
+export function getSiteUrl(): URL {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return new URL(host ? `https://${host}` : "http://localhost:3000");
+}
+
+/**
  * Is the site public (allowed on Google)?
  * Default: NO (preview). Set the environment variable SITE_PUBLIC=true at launch.
  */
