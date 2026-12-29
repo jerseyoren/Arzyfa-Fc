@@ -9,6 +9,7 @@ import {
   logoSizeLabels,
   type ClubFactsContent,
   type ClubIntroContent,
+  type AffiliationsContent,
   type ContactContent,
   type ContentKey,
   type GalleryContent,
@@ -84,6 +85,7 @@ export function ContentEditor<K extends ContentKey>({ sectionKey, initial, isCus
         {sectionKey === "past_partners" && <PastPartnersForm value={draft as PastPartnersContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
         {sectionKey === "gallery" && <GalleryForm value={draft as GalleryContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
         {sectionKey === "join" && <JoinForm value={draft as JoinContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
+        {sectionKey === "affiliations" && <AffiliationsForm value={draft as AffiliationsContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
         {sectionKey === "contact" && <ContactForm value={draft as ContactContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
       </section>
 
@@ -278,6 +280,25 @@ function GalleryForm({ value, onChange, pending, addImage, errors }: FormProps<G
             + Tambah foto
           </button>
         ))}
+    </>
+  );
+}
+
+function AffiliationsForm({ value, onChange }: FormProps<AffiliationsContent>) {
+  const options: Array<{ key: keyof AffiliationsContent; label: string }> = [
+    { key: "showArzyfaRaja", label: "Tampilkan PT Arzyfa Raja Indoteknik" },
+    { key: "showSwanz", label: "Tampilkan Swanz Men's Barbershop" },
+  ];
+  return (
+    <>
+      <p className="text-sm text-mute">Berlaku untuk bagian Afiliasi di beranda dan halaman Klub, baris Afiliasi di Profil klub, dan bagian bawah situs.</p>
+      {options.map(({ key, label }) => (
+        <label key={key} className="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+          <input type="checkbox" checked={value[key]} onChange={(event) => onChange({ ...value, [key]: event.target.checked })} className="size-5 shrink-0 accent-[#FF6600]" />
+          {label}
+        </label>
+      ))}
+      <p className="text-xs text-mute">Logo Swanz di strip sponsor diatur terpisah di bagian Sponsor resmi.</p>
     </>
   );
 }

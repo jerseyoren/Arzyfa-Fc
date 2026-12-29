@@ -10,6 +10,7 @@ import { PastPartners } from "@/components/sponsors/past-partners";
 import { SponsorMarquee } from "@/components/sponsors/sponsor-marquee";
 import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
 import { getSiteContent } from "@/lib/content/get";
+import { visibleClubFacts } from "@/lib/partners";
 import { siteConfig } from "@/lib/site-config";
 
 export const metadata: Metadata = {
@@ -18,12 +19,13 @@ export const metadata: Metadata = {
 };
 
 export default async function AboutPage() {
-  const [clubFacts, sponsors, pastPartners, gallery, join] = await Promise.all([
+  const [clubFacts, sponsors, pastPartners, gallery, join, affiliations] = await Promise.all([
     getSiteContent("club_facts"),
     getSiteContent("sponsors"),
     getSiteContent("past_partners"),
     getSiteContent("gallery"),
     getSiteContent("join"),
+    getSiteContent("affiliations"),
   ]);
   return (
     <>
@@ -72,12 +74,12 @@ export default async function AboutPage() {
         <Container className="mt-20">
           <h2 className="font-display text-4xl uppercase">Profil klub</h2>
           <div className="mt-6">
-            <ClubFactsList facts={clubFacts} labelWidth="wide" />
+            <ClubFactsList facts={visibleClubFacts(clubFacts, affiliations)} labelWidth="wide" />
           </div>
         </Container>
       </section>
 
-      <Ecosystem />
+      <Ecosystem affiliations={affiliations} />
       <SponsorMarquee content={sponsors} />
       <PastPartners content={pastPartners} />
       <Gallery content={gallery} />

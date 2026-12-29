@@ -89,6 +89,12 @@ export interface ContactContent {
   hours: string;
 }
 
+/** Which affiliated companies the public site shows */
+export interface AffiliationsContent {
+  showArzyfaRaja: boolean;
+  showSwanz: boolean;
+}
+
 export interface SiteContent {
   hero: HeroContent;
   club_intro: ClubIntroContent;
@@ -98,9 +104,10 @@ export interface SiteContent {
   gallery: GalleryContent;
   join: JoinContent;
   contact: ContactContent;
+  affiliations: AffiliationsContent;
 }
 export type ContentKey = keyof SiteContent;
-export const contentKeys: ContentKey[] = ["hero", "club_intro", "club_facts", "sponsors", "past_partners", "gallery", "join", "contact"];
+export const contentKeys: ContentKey[] = ["hero", "club_intro", "club_facts", "sponsors", "past_partners", "gallery", "join", "contact", "affiliations"];
 
 export const contentSections: Record<ContentKey, { title: string; description: string }> = {
   hero: { title: "Hero (paling atas)", description: "Judul besar, kalimat pembuka, tombol, dan foto latar beranda." },
@@ -111,6 +118,7 @@ export const contentSections: Record<ContentKey, { title: string; description: s
   gallery: { title: "Galeri", description: "Foto-foto beserta keterangannya." },
   join: { title: "Ajakan daftar", description: "Bagian “Pendaftaran dibuka” di bawah beranda." },
   contact: { title: "Kontak & pengelola", description: "Nama pemilik, alamat, email, Instagram, dan jam layanan di halaman Kontak, Syarat & Ketentuan, Refund, dan FAQ." },
+  affiliations: { title: "Afiliasi", description: "Tampilkan atau sembunyikan PT Arzyfa Raja Indoteknik dan Swanz Men's Barbershop." },
 };
 
 /** Max lengths per text field (also used as maxLength in the form) */
@@ -213,6 +221,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     instagram: "",
     hours: "",
   },
+  affiliations: { showArzyfaRaja: true, showSwanz: true },
 };
 
 /* ------------------------------------------------------------------ */
@@ -353,6 +362,9 @@ export function sanitizeContent<K extends ContentKey>(key: K, raw: unknown): { v
       } satisfies ContactContent;
       break;
     }
+    case "affiliations":
+      value = { showArzyfaRaja: o.showArzyfaRaja !== false, showSwanz: o.showSwanz !== false } satisfies AffiliationsContent;
+      break;
   }
   return { value: value as SiteContent[K], errors };
 }

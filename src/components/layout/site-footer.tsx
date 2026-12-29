@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Container } from "@/components/ui/primitives";
-import { affiliates, ecosystem } from "@/lib/partners";
+import { getSiteContent } from "@/lib/content/get";
+import { ecosystem, visibleAffiliates } from "@/lib/partners";
 import { helpNav, mainNav, siteConfig } from "@/lib/site-config";
 import { Crest } from "./logo";
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const affiliations = await getSiteContent("affiliations");
   return (
     <footer className="mt-auto bg-night text-mute-dark">
       <Container className="grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -44,7 +46,7 @@ export function SiteFooter() {
         </FooterColumn>
 
         <FooterColumn title="Ekosistem">
-          {[...ecosystem, ...affiliates].map((org) => (
+          {[...ecosystem, ...visibleAffiliates(affiliations)].map((org) => (
             <li key={org.name}>
               {org.name}
               <span className="block text-xs text-mute-dark/70">{org.role}</span>
