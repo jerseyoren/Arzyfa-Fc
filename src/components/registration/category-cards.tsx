@@ -63,21 +63,29 @@ export function CategoryCards({
     <div role="radiogroup" aria-label="Kategori member" aria-describedby={describedBy} className="grid gap-4 sm:grid-cols-3">
       {categories.map((item, index) => {
         const selected = item.id === value;
+        // Once a card is picked, the others step back: smaller and plain gray, still readable and clickable
+        const dimmed = value !== "" && !selected;
         const featured = item.code === "premium";
         const theme = themeByCode[item.code] ?? (item.isRenewal ? themes.green : themes.neutral);
         return (
           <label
             key={item.id}
-            style={{ background: theme.background }}
             className={cn(
-              "relative isolate flex cursor-pointer flex-col overflow-hidden rounded-[1.75rem] transition duration-200",
+              "relative isolate flex cursor-pointer flex-col overflow-hidden rounded-[1.75rem] transition duration-300 ease-out motion-reduce:transition-none",
               "has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand motion-safe:hover:-translate-y-1",
-              theme.text,
-              featured ? "p-6 shadow-[0_18px_40px_-18px_rgba(150,105,20,0.75)] sm:col-span-3 sm:p-8" : "p-5 shadow-[0_12px_28px_-18px_rgba(11,12,14,0.6)]",
+              dimmed ? "scale-[0.94] bg-[#DDDDDA] text-[#4A4C50]" : theme.text,
+              featured ? "p-6 sm:col-span-3 sm:p-8" : "p-5",
+              !dimmed && (featured ? "shadow-[0_18px_40px_-18px_rgba(150,105,20,0.75)]" : "shadow-[0_12px_28px_-18px_rgba(11,12,14,0.6)]"),
               theme === themes.neutral && "border border-paper-line",
-              selected && "ring-3 ring-night ring-offset-4 ring-offset-paper",
+              selected && "z-10 scale-[1.02] ring-3 ring-night ring-offset-4 ring-offset-paper",
             )}
           >
+            {/* The metal surface is its own layer so it can fade to gray */}
+            <span
+              aria-hidden="true"
+              style={{ background: theme.background }}
+              className={cn("absolute inset-0 -z-10 transition-opacity duration-300 ease-out motion-reduce:transition-none", dimmed && "opacity-0")}
+            />
             <input
               id={index === 0 ? "field-category" : undefined}
               type="radio"
@@ -94,7 +102,7 @@ export function CategoryCards({
                 {featured && <span className="mb-2 block text-xs font-semibold">Member Arzyfa FC {season}</span>}
                 <span className={cn("block font-display uppercase leading-none", featured ? "text-5xl sm:text-6xl" : "text-3xl")}>{item.name}</span>
               </span>
-              {featured ? <Crest size={64} /> : <SelectedMark selected={selected} />}
+              {featured ? <Crest size={64} className={cn("transition duration-300 motion-reduce:transition-none", dimmed && "opacity-60 grayscale")} /> : <SelectedMark selected={selected} />}
             </span>
 
             <span className={cn("block font-display leading-none", featured ? "mt-6 text-4xl sm:text-5xl" : "mt-5 text-3xl")}>{formatRupiah(item.price)}</span>
@@ -103,7 +111,7 @@ export function CategoryCards({
             </span>
 
             {item.includes.length > 0 && (
-              <ul className={cn("mt-5 border-t pt-4 text-sm font-medium", theme.line, featured ? "grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4" : "space-y-1.5")}>
+              <ul className={cn("mt-5 border-t pt-4 text-sm font-medium", dimmed ? "border-[#4A4C50]/20" : theme.line, featured ? "grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4" : "space-y-1.5")}>
                 {item.includes.map((thing) => (
                   <li key={thing}>{thing}</li>
                 ))}
