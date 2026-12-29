@@ -27,6 +27,13 @@ export const mainNav = [
   { href: "/tentang", label: "Klub" },
 ] as const;
 
+export const helpNav = [
+  { href: "/faq", label: "FAQ" },
+  { href: "/kontak", label: "Kontak" },
+  { href: "/syarat-ketentuan", label: "Syarat & Ketentuan" },
+  { href: "/kebijakan-refund", label: "Kebijakan Refund" },
+] as const;
+
 /** Admin WhatsApp number in international format without "+" (e.g. 628xxxxxxxxxx). */
 export function getAdminWhatsAppNumber(): string | null {
   const raw = process.env.NEXT_PUBLIC_ADMIN_WHATSAPP_NUMBER?.replace(/\D/g, "");

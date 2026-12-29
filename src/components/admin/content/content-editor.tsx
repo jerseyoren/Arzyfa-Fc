@@ -9,6 +9,7 @@ import {
   logoSizeLabels,
   type ClubFactsContent,
   type ClubIntroContent,
+  type ContactContent,
   type ContentKey,
   type GalleryContent,
   type HeroContent,
@@ -83,6 +84,7 @@ export function ContentEditor<K extends ContentKey>({ sectionKey, initial, isCus
         {sectionKey === "past_partners" && <PastPartnersForm value={draft as PastPartnersContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
         {sectionKey === "gallery" && <GalleryForm value={draft as GalleryContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
         {sectionKey === "join" && <JoinForm value={draft as JoinContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
+        {sectionKey === "contact" && <ContactForm value={draft as ContactContent} onChange={(value) => setDraft(value as SiteContent[K])} {...common} />}
       </section>
 
       <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-paper-line bg-paper-2/95 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8">
@@ -276,6 +278,20 @@ function GalleryForm({ value, onChange, pending, addImage, errors }: FormProps<G
             + Tambah foto
           </button>
         ))}
+    </>
+  );
+}
+
+function ContactForm({ value, onChange, errors }: FormProps<ContactContent>) {
+  const set = (patch: Partial<ContactContent>) => onChange({ ...value, ...patch });
+  return (
+    <>
+      <p className="text-sm text-mute">Semua isian di sini tampil untuk umum. Kolom yang kosong tidak ditampilkan.</p>
+      <TextField label="Nama pemilik / penanggung jawab" value={value.ownerName} max={LIMITS.name} onChange={(ownerName) => set({ ownerName })} error={errors.ownerName} hint="Samakan dengan KTP dan rekening yang didaftarkan ke iPaymu." required={false} />
+      <TextAreaField label="Alamat operasional (opsional)" value={value.address} max={LIMITS.address} onChange={(address) => set({ address })} error={errors.address} rows={2} />
+      <TextField label="Email" value={value.email} max={LIMITS.url} onChange={(email) => set({ email })} error={errors.email} />
+      <TextField label="Tautan Instagram" value={value.instagram} max={LIMITS.url} onChange={(instagram) => set({ instagram })} error={errors.instagram} hint="Contoh: https://instagram.com/namaakun" required={false} />
+      <TextField label="Jam layanan" value={value.hours} max={LIMITS.title} onChange={(hours) => set({ hours })} error={errors.hours} hint="Contoh: Senin–Sabtu, 09.00–17.00 WIB" required={false} />
     </>
   );
 }

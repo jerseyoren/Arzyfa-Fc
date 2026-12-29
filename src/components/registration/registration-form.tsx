@@ -387,7 +387,17 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
               onChange={(event) => setAgreed(event.target.checked)}
               className="mt-0.5 size-5 shrink-0 accent-[#FF6600]"
             />
-            <span>Saya sudah membaca dan menyetujui ketentuan member Arzyfa FC musim {offer.settings.season}.</span>
+            <span>
+              Saya sudah membaca dan menyetujui ketentuan member musim {offer.settings.season},{" "}
+              <a href="/syarat-ketentuan" target="_blank" className="font-semibold underline underline-offset-4">
+                Syarat & Ketentuan
+              </a>
+              , dan{" "}
+              <a href="/kebijakan-refund" target="_blank" className="font-semibold underline underline-offset-4">
+                Kebijakan Refund
+              </a>
+              .
+            </span>
           </label>
         </FieldGroup>
       )}

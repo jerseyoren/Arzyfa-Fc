@@ -80,6 +80,15 @@ export interface JoinContent {
   image: ImageRef;
 }
 
+/** Public contact details. Empty fields are simply not shown. */
+export interface ContactContent {
+  ownerName: string;
+  address: string;
+  email: string;
+  instagram: string;
+  hours: string;
+}
+
 export interface SiteContent {
   hero: HeroContent;
   club_intro: ClubIntroContent;
@@ -88,9 +97,10 @@ export interface SiteContent {
   past_partners: PastPartnersContent;
   gallery: GalleryContent;
   join: JoinContent;
+  contact: ContactContent;
 }
 export type ContentKey = keyof SiteContent;
-export const contentKeys: ContentKey[] = ["hero", "club_intro", "club_facts", "sponsors", "past_partners", "gallery", "join"];
+export const contentKeys: ContentKey[] = ["hero", "club_intro", "club_facts", "sponsors", "past_partners", "gallery", "join", "contact"];
 
 export const contentSections: Record<ContentKey, { title: string; description: string }> = {
   hero: { title: "Hero (paling atas)", description: "Judul besar, kalimat pembuka, tombol, dan foto latar beranda." },
@@ -100,6 +110,7 @@ export const contentSections: Record<ContentKey, { title: string; description: s
   past_partners: { title: "Partner sebelumnya", description: "Brand yang pernah bekerja sama." },
   gallery: { title: "Galeri", description: "Foto-foto beserta keterangannya." },
   join: { title: "Ajakan daftar", description: "Bagian “Pendaftaran dibuka” di bawah beranda." },
+  contact: { title: "Kontak & pengelola", description: "Nama pemilik, alamat, email, Instagram, dan jam layanan di halaman Kontak, Syarat & Ketentuan, Refund, dan FAQ." },
 };
 
 /** Max lengths per text field (also used as maxLength in the form) */
@@ -116,6 +127,8 @@ export const LIMITS = {
   name: 50,
   season: 20,
   title: 60,
+  address: 200,
+  url: 120,
   maxFacts: 8,
   maxSponsors: 20,
   maxPartners: 20,
@@ -189,9 +202,16 @@ export const DEFAULT_CONTENT: SiteContent = {
     kicker: "Pendaftaran member",
     titleLine1: "Pendaftaran",
     titleHighlight: "dibuka.",
-    subtitle: "Gratis. Terbuka untuk pemula sampai pemain berpengalaman.",
+    subtitle: "Terbuka untuk pemula sampai pemain berpengalaman. Pilih kategori sesuai budget kamu.",
     cta: "Daftar member",
     image: "static:photo-squad-jackets",
+  },
+  contact: {
+    ownerName: "",
+    address: "",
+    email: "arzyfafootballcommunity@gmail.com",
+    instagram: "",
+    hours: "",
   },
 };
 
@@ -319,6 +339,20 @@ export function sanitizeContent<K extends ContentKey>(key: K, raw: unknown): { v
         image: image(o.image, "image", errors, d.join.image),
       } satisfies JoinContent;
       break;
+    case "contact": {
+      const email = str(o.email, "email", LIMITS.url, errors, { label: "Email" });
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Format email tidak valid.";
+      const instagram = str(o.instagram, "instagram", LIMITS.url, errors, { required: false });
+      if (instagram && !/^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+\/?$/.test(instagram)) errors.instagram = "Tulis tautan lengkap, contoh https://instagram.com/namaakun";
+      value = {
+        ownerName: str(o.ownerName, "ownerName", LIMITS.name, errors, { required: false }),
+        address: str(o.address, "address", LIMITS.address, errors, { required: false }),
+        email,
+        instagram,
+        hours: str(o.hours, "hours", LIMITS.title, errors, { required: false }),
+      } satisfies ContactContent;
+      break;
+    }
   }
   return { value: value as SiteContent[K], errors };
 }

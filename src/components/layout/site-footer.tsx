@@ -2,13 +2,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Container } from "@/components/ui/primitives";
 import { affiliates, ecosystem } from "@/lib/partners";
-import { mainNav, siteConfig } from "@/lib/site-config";
+import { helpNav, mainNav, siteConfig } from "@/lib/site-config";
 import { Crest } from "./logo";
 
 export function SiteFooter() {
   return (
     <footer className="mt-auto bg-night text-mute-dark">
-      <Container className="grid gap-12 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
+      <Container className="grid gap-12 py-16 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="flex items-start gap-5">
           <Crest size={72} />
           <div>
@@ -31,6 +31,16 @@ export function SiteFooter() {
               Daftar member
             </Link>
           </li>
+        </FooterColumn>
+
+        <FooterColumn title="Bantuan">
+          {helpNav.map((item) => (
+            <li key={item.href}>
+              <Link href={item.href} className="hover:text-paper">
+                {item.label}
+              </Link>
+            </li>
+          ))}
         </FooterColumn>
 
         <FooterColumn title="Ekosistem">
