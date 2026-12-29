@@ -41,12 +41,14 @@ export function getAdminWhatsAppNumber(): string | null {
 }
 
 /**
- * The site's main address. Vercel fills VERCEL_PROJECT_PRODUCTION_URL with the custom
- * domain once one is connected, so nothing here changes when the domain does.
+ * The site's main address, filled in by the host: VERCEL_PROJECT_PRODUCTION_URL on Vercel,
+ * URL on Netlify. Both switch to the custom domain once one is connected.
  */
 export function getSiteUrl(): URL {
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return new URL(host ? `https://${host}` : "http://localhost:3000");
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (vercelHost) return new URL(`https://${vercelHost}`);
+  if (process.env.NETLIFY && process.env.URL) return new URL(process.env.URL);
+  return new URL("http://localhost:3000");
 }
 
 /**
