@@ -1,16 +1,14 @@
 import Link from "next/link";
-import { Avatar, Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
-import { positionLabels } from "@/lib/labels";
-import type { RankedRow } from "@/types/domain";
+import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
+import { RankingList } from "@/components/ranking/ranking-list";
+import type { RankedRowWithMatches } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
 
-export function RankingView({ year, years, rows }: { year: number | null; years: number[]; rows: RankedRow[] }) {
-  const podium = rows.filter((row) => row.rank <= 3).slice(0, 3);
-
+export function RankingView({ year, years, rows }: { year: number | null; years: number[]; rows: RankedRowWithMatches[] }) {
   return (
     <>
-      <section className="bg-night pb-14 pt-16 text-paper sm:pt-20">
+      <section className="bg-night pb-12 pt-16 text-paper sm:pt-20">
         <Container>
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
@@ -50,70 +48,17 @@ export function RankingView({ year, years, rows }: { year: number | null; years:
         </Container>
       </section>
 
-      <section className="py-14 sm:py-20">
+      <section className="bg-night pb-20 text-paper sm:pb-28">
         <Container>
           {rows.length === 0 ? (
-            <p className="border-y border-paper-line py-16 text-center text-mute">
+            <p className="border-y border-night-line py-16 text-center text-mute-dark">
               Belum ada kehadiran yang dikonfirmasi{year ? ` untuk tahun ${year}` : ""}.
             </p>
           ) : (
-            <>
-              <ol className="grid gap-4 md:grid-cols-3" aria-label={`Tiga besar ${year ?? ""}`}>
-                {podium.map((row) => (
-                  <li key={row.player.id}>
-                    <Link
-                      href={`/pemain/${row.player.slug}`}
-                      className={cn(
-                        "flex h-full flex-col justify-between rounded-2xl border p-6 transition-colors",
-                        row.rank === 1
-                          ? "border-night bg-night text-paper hover:bg-night-2"
-                          : "border-paper-line bg-white hover:border-night/30",
-                      )}
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className={cn("font-display text-5xl", row.rank === 1 ? "text-brand" : "text-mute")}>
-                          #{row.rank}
-                        </span>
-                        <Avatar name={row.player.displayName} photoUrl={row.player.photoUrl} size="md" tone={row.rank === 1 ? "brand" : "default"} />
-                      </div>
-                      <div className="mt-10">
-                        <p className="font-display text-3xl uppercase leading-none">{row.player.displayName}</p>
-                        <p className={cn("mt-2 text-sm", row.rank === 1 ? "text-mute-dark" : "text-mute")}>
-                          {positionLabels[row.player.position]} · <span className="font-semibold">{row.total} kehadiran</span>
-                        </p>
-                      </div>
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-
-              <div className="mt-14">
-                <div className="grid grid-cols-[56px_1fr_auto] border-b-2 border-night pb-3 text-xs font-bold uppercase tracking-[0.16em] text-mute sm:grid-cols-[72px_1fr_160px_auto]">
-                  <span><span aria-hidden="true">#</span><span className="sr-only">Peringkat</span></span>
-                  <span>Pemain</span>
-                  <span className="hidden sm:block">Posisi</span>
-                  <span className="text-right">Kehadiran</span>
-                </div>
-                <ol>
-                  {rows.map((row) => (
-                    <li key={row.player.id}>
-                      <Link
-                        href={`/pemain/${row.player.slug}`}
-                        className="grid grid-cols-[56px_1fr_auto] items-center border-b border-paper-line py-4 transition-colors hover:bg-paper-2 sm:grid-cols-[72px_1fr_160px_auto]"
-                      >
-                        <span className="font-display text-2xl tabular-nums">{row.rank}</span>
-                        <span className="flex min-w-0 items-center gap-4">
-                          <Avatar name={row.player.displayName} photoUrl={row.player.photoUrl} size="sm" />
-                          <span className="truncate font-semibold">{row.player.displayName}</span>
-                        </span>
-                        <span className="hidden text-sm text-mute sm:block">{positionLabels[row.player.position]}</span>
-                        <span className="text-right font-display text-3xl tabular-nums">{row.total}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </>
+            <div className="max-w-3xl">
+              <p className="mb-4 text-sm text-mute-dark">Klik nama untuk melihat pertandingan yang dihadiri.</p>
+              <RankingList rows={rows} />
+            </div>
           )}
         </Container>
       </section>

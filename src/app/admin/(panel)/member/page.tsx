@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminPageHeader, Badge, EmptyState, FilterTabs } from "@/components/admin/ui";
+import { buttonClasses } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/primitives";
 import { requireAdmin } from "@/lib/auth/admin";
 import { memberStatusLabels, positionLabels } from "@/lib/labels";
@@ -38,7 +39,15 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
 
   return (
     <>
-      <AdminPageHeader title="Member" description="Member baru muncul di sini setelah pendaftarannya disetujui." />
+      <AdminPageHeader
+        title="Member"
+        description="Member baru muncul di sini setelah pendaftarannya disetujui. Member lama bisa ditambahkan langsung."
+        action={
+          <Link href="/admin/member/tambah" className={buttonClasses("primary")}>
+            + Tambah member
+          </Link>
+        }
+      />
 
       <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
         <FilterTabs
@@ -83,7 +92,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
             </thead>
             <tbody>
               {members.map((member) => {
-                const contact = (member.member_contacts as unknown as { whatsapp: string; city: string } | null) ?? null;
+                const contact = (member.member_contacts as unknown as { whatsapp: string | null; city: string | null } | null) ?? null;
                 return (
                   <tr key={member.id} className="border-b border-paper-line last:border-0 hover:bg-paper">
                     <td className="px-4 py-3 font-mono text-xs">{member.member_code}</td>

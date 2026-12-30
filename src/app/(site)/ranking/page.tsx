@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RankingView } from "@/components/ranking/ranking-view";
-import { getLeaderboard, getRankingYears } from "@/lib/data/public";
+import { getRankingWithMatches, getRankingYears } from "@/lib/data/public";
 
 export const metadata: Metadata = {
   title: "Arzyfa Player Ranking",
@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 export default async function RankingPage() {
   const years = await getRankingYears();
   const year = years[0];
-  const rows = year === undefined ? [] : await getLeaderboard(year);
+  const rows = year === undefined ? [] : await getRankingWithMatches(year);
   return <RankingView year={year ?? null} years={years} rows={rows} />;
 }

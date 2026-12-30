@@ -10,7 +10,7 @@ import { PastPartners } from "@/components/sponsors/past-partners";
 import { SponsorMarquee } from "@/components/sponsors/sponsor-marquee";
 import { getSiteContent } from "@/lib/content/get";
 import { visibleClubFacts } from "@/lib/partners";
-import { getLeaderboard, getRankingYears, getRecentResults, getUpcomingMatches } from "@/lib/data/public";
+import { getRankingWithMatches, getRankingYears, getRecentResults, getUpcomingMatches } from "@/lib/data/public";
 
 /** Homepage: all data comes from the database (cached, refreshed when an admin saves changes). */
 export default async function HomePage() {
@@ -28,7 +28,7 @@ export default async function HomePage() {
     getSiteContent("affiliations"),
   ]);
   const rankingYear = years[0] ?? null;
-  const topPlayers = rankingYear ? (await getLeaderboard(rankingYear)).slice(0, 5) : [];
+  const topPlayers = rankingYear ? (await getRankingWithMatches(rankingYear)).slice(0, 5) : [];
 
   return (
     <>

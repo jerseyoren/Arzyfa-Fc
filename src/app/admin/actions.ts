@@ -1,5 +1,6 @@
 "use server";
 
+import { randomInt } from "node:crypto";
 import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/admin";
@@ -8,6 +9,7 @@ import sharp from "sharp";
 import { defaultTeamColor, formatOrder, gameStages, matchFormats } from "@/lib/match-format";
 import { detectImageType, normalizeWhatsApp, positionOptions, footOptions } from "@/lib/registration";
 import { createSessionClient } from "@/lib/supabase/server";
+import { parseResult, tournamentGames, tournamentSizes, withResult, type TournamentPlayer, type TournamentResults } from "@/lib/tournament";
 import type { AttendanceStatus, MatchStatus, MemberStatus } from "@/types/domain";
 
 export type ActionState = { ok: boolean; message: string; errors?: Record<string, string> } | null;
@@ -138,53 +140,128 @@ export async function deleteRegistration(registrationId: string): Promise<Action
 
 const memberStatuses: MemberStatus[] = ["approved", "active", "inactive"];
 
-export async function updateMember(profileId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { supabase } = await requireAdmin();
-  const errors: Record<string, string> = {};
+/** Bigger than the registration limit: photos are shrunk here before they are stored. */
+const MEMBER_PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 
-  const displayName = text(formData, "displayName");
-  const fullName = text(formData, "fullName");
-  const whatsapp = normalizeWhatsApp(text(formData, "whatsapp"));
+/** Shared checks for adding and editing a member. WhatsApp, birth date and city may stay empty. */
+async function readMemberForm(formData: FormData) {
+  const errors: Record<string, string> = {};
+  const displayName = text(formData, "displayName").replace(/\s+/g, " ");
+  const fullName = text(formData, "fullName").replace(/\s+/g, " ") || displayName;
+  const whatsappRaw = text(formData, "whatsapp");
+  const whatsapp = normalizeWhatsApp(whatsappRaw);
   const birthDate = text(formData, "birthDate");
   const city = text(formData, "city");
   const position = positionOptions.find((option) => option.value === text(formData, "position"))?.value;
   const dominantFoot = footOptions.find((option) => option.value === text(formData, "dominantFoot"))?.value;
   const status = memberStatuses.find((value) => value === text(formData, "status"));
   const isPublic = formData.get("isPublic") === "on";
+  const photoEntry = formData.get("photo");
+  const photo = photoEntry instanceof File && photoEntry.size > 0 ? photoEntry : null;
 
   if (displayName.length < 2 || displayName.length > 80) errors.displayName = "Nama tampil harus 2–80 karakter.";
   if (fullName.length < 3 || fullName.length > 80) errors.fullName = "Nama lengkap harus 3–80 karakter.";
-  if (!whatsapp) errors.whatsapp = "Nomor WhatsApp tidak valid.";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) errors.birthDate = "Tanggal lahir tidak valid.";
-  if (city.length < 2 || city.length > 60) errors.city = "Kota harus 2–60 karakter.";
+  if (whatsappRaw && !whatsapp) errors.whatsapp = "Nomor WhatsApp tidak valid.";
+  if (birthDate && (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || birthDate <= "1900-01-01" || birthDate > new Date().toISOString().slice(0, 10))) {
+    errors.birthDate = "Tanggal lahir tidak valid.";
+  }
+  if (city && (city.length < 2 || city.length > 60)) errors.city = "Kota harus 2–60 karakter.";
   if (!position) errors.position = "Pilih posisi.";
   if (!dominantFoot) errors.dominantFoot = "Pilih kaki dominan.";
   if (!status) errors.status = "Pilih status.";
-  if (Object.keys(errors).length > 0) return { ok: false, message: "Periksa lagi isian yang ditandai.", errors };
+  if (photo) {
+    if (photo.size > MEMBER_PHOTO_MAX_BYTES) errors.photo = "Ukuran foto maksimal 4 MB.";
+    else if (!detectImageType(new Uint8Array(await photo.slice(0, 12).arrayBuffer()))) errors.photo = "Foto harus berformat JPG, PNG, atau WEBP.";
+  }
+  if (Object.keys(errors).length > 0 || !position || !dominantFoot || !status) return { errors, data: null };
+  return {
+    errors,
+    data: { displayName, fullName, whatsapp, birthDate: birthDate || null, city: city || null, position, dominantFoot, status, isPublic, photo },
+  };
+}
+
+/** Shrink a photo chosen in the dashboard, store it in the public folder and link it to the member. */
+async function replaceMemberPhoto(supabase: AdminClient, profileId: string, file: File): Promise<boolean> {
+  let webp: Buffer;
+  try {
+    webp = await sharp(Buffer.from(await file.arrayBuffer()))
+      .rotate()
+      .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 84 })
+      .toBuffer();
+  } catch {
+    return false;
+  }
+  const { data: current } = await supabase.from("profiles").select("photo_path").eq("id", profileId).maybeSingle();
+  const path = `${profileId}-${Date.now().toString(36)}.webp`;
+  const upload = await supabase.storage.from("player-photos").upload(path, webp, { contentType: "image/webp", upsert: false });
+  if (upload.error) {
+    console.error("[admin] member photo upload failed:", upload.error.message);
+    return false;
+  }
+  const update = await supabase.from("profiles").update({ photo_path: path }).eq("id", profileId);
+  if (update.error) {
+    console.error("[admin] photo path update failed:", update.error.message);
+    return false;
+  }
+  const oldPath = current?.photo_path as string | null | undefined;
+  if (oldPath && !oldPath.startsWith("pending/")) await supabase.storage.from("player-photos").remove([oldPath]);
+  return true;
+}
+
+/** Add an existing member without the registration form or a payment. The number is given by the database. */
+export async function createMember(formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const { errors, data } = await readMemberForm(formData);
+  if (!data) return { ok: false, message: "Periksa lagi isian yang ditandai.", errors };
+
+  const { data: profile, error } = await supabase.rpc("admin_add_member", {
+    p_display_name: data.displayName,
+    p_full_name: data.fullName,
+    p_position: data.position,
+    p_dominant_foot: data.dominantFoot,
+    p_status: data.status,
+    p_is_public: data.isPublic,
+    p_whatsapp: data.whatsapp,
+    p_birth_date: data.birthDate,
+    p_city: data.city,
+  });
+  if (error || !profile) return { ok: false, message: error?.message ?? "Gagal menambah member." };
+
+  const photoOk = data.photo ? await replaceMemberPhoto(supabase, profile.id, data.photo) : true;
+  refreshPublic("players", "ranking");
+  redirect(`/admin/member/${profile.id}?baru=${photoOk ? "1" : "foto-gagal"}`);
+}
+
+export async function updateMember(profileId: string, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const { errors, data } = await readMemberForm(formData);
+  if (!data) return { ok: false, message: "Periksa lagi isian yang ditandai.", errors };
 
   const profileUpdate = await supabase
     .from("profiles")
-    .update({ display_name: displayName, position, dominant_foot: dominantFoot, status, is_public: isPublic })
+    .update({ display_name: data.displayName, position: data.position, dominant_foot: data.dominantFoot, status: data.status, is_public: data.isPublic })
     .eq("id", profileId);
   if (profileUpdate.error) return { ok: false, message: profileUpdate.error.message };
 
   const contactUpdate = await supabase
     .from("member_contacts")
-    .update({ full_name: fullName, whatsapp, birth_date: birthDate, city })
+    .update({ full_name: data.fullName, whatsapp: data.whatsapp, birth_date: data.birthDate, city: data.city })
     .eq("profile_id", profileId);
   if (contactUpdate.error) return { ok: false, message: contactUpdate.error.message };
 
-  // Self-repair: if the photo isn't in the public folder yet, copy it now
-  const { data: current } = await supabase.from("profiles").select("photo_path").eq("id", profileId).maybeSingle();
-  const photoOk = await publishMemberPhoto(supabase, profileId, current?.photo_path ?? null);
-
-  refreshPublic("players", "ranking");
-  if (!photoOk) {
-    refresh();
-    return { ok: true, message: "Data member tersimpan, tapi foto belum berhasil disalin ke profil publik." };
+  let photoOk: boolean;
+  if (data.photo) {
+    photoOk = await replaceMemberPhoto(supabase, profileId, data.photo);
+  } else {
+    // Self-repair: if the registration photo isn't in the public folder yet, copy it now
+    const { data: current } = await supabase.from("profiles").select("photo_path").eq("id", profileId).maybeSingle();
+    photoOk = await publishMemberPhoto(supabase, profileId, current?.photo_path ?? null);
   }
+
+  refreshPublic("players", "ranking", "tournaments");
   refresh();
-  return { ok: true, message: "Data member tersimpan." };
+  return { ok: true, message: photoOk ? "Data member tersimpan." : "Data member tersimpan, tapi fotonya belum berhasil disimpan. Coba unggah lagi." };
 }
 
 /* ------------------------------------------------------------------ */
@@ -385,7 +462,7 @@ export async function saveMatch(matchId: string | null, _prev: ActionState, form
     }
   }
 
-  refreshPublic("matches", "ranking");
+  refreshPublic("matches", "ranking", "tournaments");
   if (!matchId) redirect(teamCount > 2 ? `/admin/pertandingan/${id}/skor` : `/admin/pertandingan/${id}`);
   refresh();
   return { ok: true, message: "Pertandingan tersimpan." };
@@ -477,7 +554,7 @@ export async function deleteMatch(matchId: string): Promise<ActionState> {
   const { supabase } = await requireAdmin();
   const { error } = await supabase.from("matches").delete().eq("id", matchId);
   if (error) return { ok: false, message: error.message };
-  refreshPublic("matches", "ranking");
+  refreshPublic("matches", "ranking", "tournaments");
   redirect("/admin/pertandingan");
 }
 
@@ -485,34 +562,180 @@ export async function deleteMatch(matchId: string): Promise<ActionState> {
 /* Actual attendance (confirmed by an admin)                           */
 /* ------------------------------------------------------------------ */
 
-export async function saveAttendance(matchId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+/**
+ * Save only the names that were tapped (present or not). Called shortly after each tap,
+ * so the page isn't refreshed here: that would interrupt tapping on a slow connection.
+ */
+export async function saveAttendanceChanges(matchId: string, changes: Array<{ profileId: string; present: boolean }>): Promise<ActionState> {
   const { supabase, user } = await requireAdmin();
+  if (!Array.isArray(changes) || changes.length === 0 || changes.length > 1000) return { ok: false, message: "Tidak ada perubahan." };
 
-  const toUpsert: Array<{ match_id: string; profile_id: string; status: AttendanceStatus; confirmed_by: string; confirmed_at: string }> = [];
-  const toClear: string[] = [];
-  const now = new Date().toISOString();
+  const confirmedAt = new Date().toISOString();
+  const present = changes.filter((change) => change.present === true).map((change) => String(change.profileId));
+  const cleared = changes.filter((change) => change.present !== true).map((change) => String(change.profileId));
 
-  for (const [key, value] of formData.entries()) {
-    if (!key.startsWith("attendance:")) continue;
-    const profileId = key.slice("attendance:".length);
-    if (value === "present" || value === "absent") {
-      toUpsert.push({ match_id: matchId, profile_id: profileId, status: value, confirmed_by: user.id, confirmed_at: now });
-    } else {
-      toClear.push(profileId);
-    }
-  }
-
-  if (toUpsert.length > 0) {
-    const { error } = await supabase.from("match_attendance").upsert(toUpsert, { onConflict: "match_id,profile_id" });
+  if (present.length > 0) {
+    const status: AttendanceStatus = "present";
+    const { error } = await supabase.from("match_attendance").upsert(
+      present.map((profileId) => ({ match_id: matchId, profile_id: profileId, status, confirmed_by: user.id, confirmed_at: confirmedAt })),
+      { onConflict: "match_id,profile_id" },
+    );
     if (error) return { ok: false, message: error.message };
   }
-  if (toClear.length > 0) {
-    const { error } = await supabase.from("match_attendance").delete().eq("match_id", matchId).in("profile_id", toClear);
+  if (cleared.length > 0) {
+    const { error } = await supabase.from("match_attendance").delete().eq("match_id", matchId).in("profile_id", cleared);
     if (error) return { ok: false, message: error.message };
   }
 
-  refreshPublic("ranking", "players", "matches");
+  refreshPublic("ranking");
+  return { ok: true, message: "Tersimpan." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Doorprize                                                           */
+/* ------------------------------------------------------------------ */
+
+export type DrawResult = { ok: true; draw: { id: string; profileId: string; name: string } } | { ok: false; message: string };
+
+/** The database picks the winner; the wheel only animates to that name. */
+export async function drawDoorprize(matchId: string, prize: string): Promise<DrawResult> {
+  const { supabase } = await requireAdmin();
+  const { data, error } = await supabase.rpc("draw_doorprize", { p_match_id: matchId, p_prize: String(prize).trim().slice(0, 80) || null });
+  const row = (data as Array<{ draw_id: string; profile_id: string; display_name: string }> | null)?.[0];
+  if (error || !row) return { ok: false, message: error?.message ?? "Gagal mengundi." };
+  return { ok: true, draw: { id: row.draw_id, profileId: row.profile_id, name: row.display_name } };
+}
+
+/** Cancel one win (e.g. the winner already left): the name goes back on the wheel. */
+export async function cancelDoorprize(drawId: string): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const { error } = await supabase.from("doorprize_draws").delete().eq("id", drawId);
+  return error ? { ok: false, message: error.message } : { ok: true, message: "Pemenang dibatalkan." };
+}
+
+/* ------------------------------------------------------------------ */
+/* eFootball / EA FC tournaments                                       */
+/* ------------------------------------------------------------------ */
+
+/** Fair shuffle using the secure random generator */
+function shuffled<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const other = randomInt(index + 1);
+    [result[index], result[other]] = [result[other]!, result[index]!];
+  }
+  return result;
+}
+
+export interface TournamentInput {
+  name: string;
+  game: string;
+  size: number;
+  /** Members marked present at this match */
+  memberIds: string[];
+  /** Names typed by hand */
+  guests: string[];
+}
+
+export async function createTournament(matchId: string, input: TournamentInput): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const name = String(input.name).trim().replace(/\s+/g, " ");
+  const size = tournamentSizes.find((value) => value === input.size);
+  if (name.length < 2 || name.length > 60) return { ok: false, message: "Nama turnamen harus 2–60 karakter." };
+  if (!Object.hasOwn(tournamentGames, input.game)) return { ok: false, message: "Pilih eFootball atau EA FC." };
+  if (!size) return { ok: false, message: "Pilih jumlah pemain." };
+  if (!Array.isArray(input.memberIds) || !Array.isArray(input.guests)) return { ok: false, message: "Daftar pemain tidak valid." };
+
+  const memberIds = [...new Set(input.memberIds.map(String))];
+  const guests = input.guests.map((guest) => String(guest).trim().replace(/\s+/g, " ")).filter(Boolean);
+  if (memberIds.length + guests.length !== size) {
+    return { ok: false, message: `Pemain yang diisi ${memberIds.length + guests.length}, seharusnya ${size}.` };
+  }
+  if (guests.some((guest) => guest.length > 40)) return { ok: false, message: "Nama yang diketik maksimal 40 karakter." };
+
+  const { data: rows, error: readError } = memberIds.length
+    ? await supabase.from("match_attendance").select("profile_id, profiles(display_name)").eq("match_id", matchId).eq("status", "present").in("profile_id", memberIds)
+    : { data: [], error: null };
+  if (readError) return { ok: false, message: readError.message };
+  const members: TournamentPlayer[] = ((rows ?? []) as unknown as Array<{ profile_id: string; profiles: { display_name: string } }>).map((row) => ({
+    name: row.profiles.display_name,
+    profileId: row.profile_id,
+  }));
+  if (members.length !== memberIds.length) return { ok: false, message: "Ada member yang tidak lagi tercatat hadir. Muat ulang halaman ini." };
+
+  const players = [...members, ...guests.map((guest) => ({ name: guest, profileId: null }))];
+  const seen = new Set<string>();
+  for (const player of players) {
+    const key = player.name.toLowerCase();
+    if (seen.has(key)) return { ok: false, message: `Nama "${player.name}" ada dua kali. Bedakan namanya.` };
+    seen.add(key);
+  }
+
+  const { error } = await supabase.from("esports_tournaments").insert({ match_id: matchId, name, game: input.game, size, players: shuffled(players) });
+  if (error) return { ok: false, message: error.message };
+  refreshPublic("tournaments");
   refresh();
-  const present = toUpsert.filter((row) => row.status === "present").length;
-  return { ok: true, message: `Absensi tersimpan: ${present} hadir, ${toUpsert.length - present} tidak hadir.` };
+  return { ok: true, message: "Bagan dibuat dan diacak." };
+}
+
+type TournamentRow = { size: number; players: TournamentPlayer[]; results: TournamentResults; updated_at: string };
+
+/** Read, change, write back; refuses to overwrite a change made on another device in the meantime. */
+async function changeTournament(
+  tournamentId: string,
+  change: (row: TournamentRow) => { players?: TournamentPlayer[]; results?: TournamentResults } | string,
+  message: string,
+): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const { data } = await supabase.from("esports_tournaments").select("size, players, results, updated_at").eq("id", tournamentId).maybeSingle();
+  if (!data) return { ok: false, message: "Turnamen tidak ditemukan." };
+  const row = data as TournamentRow;
+  const values = change(row);
+  if (typeof values === "string") return { ok: false, message: values };
+  const { data: saved, error } = await supabase
+    .from("esports_tournaments")
+    .update(values)
+    .eq("id", tournamentId)
+    .eq("updated_at", row.updated_at)
+    .select("id");
+  if (error) return { ok: false, message: error.message };
+  refreshPublic("tournaments");
+  refresh();
+  if (!saved?.length) return { ok: false, message: "Bagan baru saja diubah dari perangkat lain. Coba lagi." };
+  return { ok: true, message };
+}
+
+/** score null = clear the result of that game */
+export async function saveTournamentResult(
+  tournamentId: string,
+  key: string,
+  score: { a: number; b: number; penaltyWinner: number | null } | null,
+): Promise<ActionState> {
+  const result = score ? parseResult(score.a, score.b, score.penaltyWinner) : null;
+  if (score && !result) return { ok: false, message: "Isi kedua skor 0–99. Kalau seri, pilih pemenang adu penalti." };
+  return changeTournament(
+    tournamentId,
+    (row) => {
+      const results = withResult(row.size, row.results, key, result);
+      return results ? { results } : "Laga ini belum bisa diisi.";
+    },
+    result ? "Skor tersimpan." : "Hasil dihapus.",
+  );
+}
+
+export async function reshuffleTournament(tournamentId: string): Promise<ActionState> {
+  return changeTournament(
+    tournamentId,
+    (row) => (Object.keys(row.results).length > 0 ? "Bagan yang sudah ada hasilnya tidak bisa diacak ulang." : { players: shuffled(row.players) }),
+    "Bagan diacak ulang.",
+  );
+}
+
+export async function deleteTournament(tournamentId: string): Promise<ActionState> {
+  const { supabase } = await requireAdmin();
+  const { error } = await supabase.from("esports_tournaments").delete().eq("id", tournamentId);
+  if (error) return { ok: false, message: error.message };
+  refreshPublic("tournaments");
+  refresh();
+  return { ok: true, message: "Turnamen dihapus." };
 }

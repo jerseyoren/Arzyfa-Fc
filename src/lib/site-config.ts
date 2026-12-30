@@ -24,6 +24,8 @@ export const mainNav = [
   { href: "/#hasil", label: "Hasil" },
   { href: "/#jadwal", label: "Jadwal" },
   { href: "/ranking", label: "Ranking" },
+  { href: "/member", label: "Member" },
+  { href: "/turnamen", label: "Turnamen" },
   { href: "/tentang", label: "Klub" },
 ] as const;
 

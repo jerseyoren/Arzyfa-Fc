@@ -75,6 +75,7 @@ export interface PublicPlayer {
   displayName: string;
   position: FootballPosition;
   photoUrl?: string;
+  memberCode?: string;
 }
 
 export interface LeaderboardRow {
@@ -101,3 +102,5 @@ export interface AttendedMatch {
   teams: string[];
   venue: string;
 }
+
+export type RankedRowWithMatches = RankedRow & { matches: AttendedMatch[] };

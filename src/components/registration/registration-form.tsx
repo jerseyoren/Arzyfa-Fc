@@ -401,7 +401,7 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
 
       {category && (
         <div className="flex flex-col gap-4 border-t border-paper-line pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-mute">Data pribadimu (nomor HP, tanggal lahir) tidak ditampilkan di halaman publik.</p>
+          <p className="text-sm text-mute">Setelah disetujui, nama, foto, posisi, dan nomor membermu tampil di halaman Member. Nomor HP dan tanggal lahir tidak ditampilkan.</p>
           <Button type="submit" disabled={isPending} className="min-w-52">
             {isPending ? (
               "Mengirim…"

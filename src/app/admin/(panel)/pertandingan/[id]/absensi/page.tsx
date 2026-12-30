@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminPageHeader, Card, EmptyState, formatDate } from "@/components/admin/ui";
+import { AdminPageHeader, Card, EmptyState } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth/admin";
 import { playerPhotoUrl } from "@/lib/supabase/server";
-import { matchFormats, matchTitle } from "@/lib/match-format";
-import type { AttendanceStatus, FootballPosition, MatchFormat } from "@/types/domain";
+import type { FootballPosition } from "@/types/domain";
+import { MATCH_SUMMARY_SELECT, MatchTabs, matchSummary } from "../../match-tabs";
 import { AttendanceForm } from "./attendance-form";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
@@ -17,32 +17,33 @@ export default async function AttendancePage({ params }: PageProps<"/admin/perta
   const { supabase } = await requireAdmin();
 
   const [{ data: match }, { data: members }, { data: attendance }] = await Promise.all([
-    supabase.from("matches").select("id, format, match_date, status, venue, match_teams(name, position)").eq("id", id).maybeSingle(),
+    supabase.from("matches").select(MATCH_SUMMARY_SELECT).eq("id", id).maybeSingle(),
     supabase.from("profiles").select("id, display_name, member_code, position, photo_path, status").order("display_name"),
     supabase.from("match_attendance").select("profile_id, status").eq("match_id", id),
   ]);
   if (!match) notFound();
 
-  const current = new Map((attendance ?? []).map((row) => [row.profile_id, row.status as AttendanceStatus]));
-  // Active members + anyone who already has a record (even if now inactive)
+  const current = new Map((attendance ?? []).map((row) => [row.profile_id, row.status === "present"]));
+  // Active members + anyone marked present (even if now inactive)
   const rows = (members ?? [])
-    .filter((member) => member.status !== "inactive" || current.has(member.id))
+    .filter((member) => member.status !== "inactive" || current.get(member.id))
     .map((member) => ({
       id: member.id,
       name: member.display_name,
       code: member.member_code,
       position: member.position as FootballPosition,
       photoUrl: playerPhotoUrl(member.photo_path),
-      status: current.get(member.id) ?? null,
+      present: current.get(member.id) ?? false,
     }));
 
   return (
     <>
       <AdminPageHeader
         title="Absensi"
-        description={`${matchFormats[match.format as MatchFormat].label}: ${matchTitle(match.format as MatchFormat, ((match.match_teams ?? []) as Array<{ name: string; position: number }>).sort((a, b) => a.position - b.position).map((team) => team.name))} · ${formatDate(match.match_date)} · ${match.venue}`}
-        back={{ href: `/admin/pertandingan/${match.id}`, label: "Detail pertandingan" }}
+        description={matchSummary(match)}
+        back={{ href: "/admin/pertandingan", label: "Daftar pertandingan" }}
       />
+      <MatchTabs matchId={match.id} active="absensi" />
 
       {match.status !== "completed" && (
         <p className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -55,7 +56,7 @@ export default async function AttendancePage({ params }: PageProps<"/admin/perta
       )}
 
       {rows.length === 0 ? (
-        <EmptyState>Belum ada member. Setujui pendaftaran dulu di menu Pendaftaran.</EmptyState>
+        <EmptyState>Belum ada member. <Link href="/admin/member/tambah" className="font-semibold text-night underline">Tambah member</Link> atau setujui pendaftaran dulu.</EmptyState>
       ) : (
         <Card>
           <AttendanceForm matchId={match.id} rows={rows} />

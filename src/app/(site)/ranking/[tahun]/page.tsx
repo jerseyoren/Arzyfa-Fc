@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RankingView } from "@/components/ranking/ranking-view";
 import { PageHeaderSkeleton } from "@/components/ui/page-header-skeleton";
-import { getLeaderboard, getRankingYears } from "@/lib/data/public";
+import { getRankingWithMatches, getRankingYears } from "@/lib/data/public";
 
 export async function generateStaticParams() {
   const years = await getRankingYears();
@@ -32,5 +32,5 @@ async function RankingForYear({ params }: { params: PageProps<"/ranking/[tahun]"
 
   if (!/^\d{4}$/.test(tahun) || !years.includes(year)) notFound();
 
-  return <RankingView year={year} years={years} rows={await getLeaderboard(year)} />;
+  return <RankingView year={year} years={years} rows={await getRankingWithMatches(year)} />;
 }

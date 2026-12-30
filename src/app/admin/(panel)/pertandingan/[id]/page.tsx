@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { MATCH_EVENT_SELECT, getLogoLibrary, toMatchEvent, type MatchEventRow } from "@/lib/data/match-mapper";
 import { defaultTeamColor, matchFormats, matchTitle } from "@/lib/match-format";
 import { MatchForm } from "../match-form";
+import { MatchTabs } from "../match-tabs";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
 export const instant = false;
@@ -53,18 +54,14 @@ export default async function EditMatchPage({ params }: PageProps<"/admin/pertan
         description={info.label}
         back={{ href: `/admin/pertandingan?status=${event.status}`, label: "Daftar pertandingan" }}
         action={
-          <div className="flex flex-wrap gap-2">
-            {event.teams.length > 2 && (
-              <Link href={`/admin/pertandingan/${event.id}/skor`} className={buttonClasses("primary")}>
-                Skor & klasemen
-              </Link>
-            )}
-            <Link href={`/admin/pertandingan/${event.id}/absensi`} className={buttonClasses("dark")}>
-              Absensi pemain
+          event.teams.length > 2 && (
+            <Link href={`/admin/pertandingan/${event.id}/skor`} className={buttonClasses("primary")}>
+              Skor & klasemen
             </Link>
-          </div>
+          )
         }
       />
+      <MatchTabs matchId={event.id} active="detail" />
       <Card>
         <MatchForm
           matchId={event.id}

@@ -14,8 +14,9 @@ export const instant = false;
 
 export const metadata = { title: "Detail member" };
 
-export default async function MemberDetailPage({ params }: PageProps<"/admin/member/[id]">) {
+export default async function MemberDetailPage({ params, searchParams }: PageProps<"/admin/member/[id]">) {
   const { id } = await params;
+  const { baru } = await searchParams;
   const { supabase } = await requireAdmin();
 
   const [{ data: profile }, { data: contact }, { data: attendance }] = await Promise.all([
@@ -48,6 +49,16 @@ export default async function MemberDetailPage({ params }: PageProps<"/admin/mem
           </div>
         }
       />
+
+      {baru && (
+        <p role="status" className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          Member ditambahkan dengan nomor {profile.member_code}.
+          {baru === "foto-gagal" && " Fotonya belum berhasil disimpan, coba unggah lagi di bawah."}{" "}
+          <Link href="/admin/member/tambah" className="font-semibold underline">
+            Tambah lagi
+          </Link>
+        </p>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <Card title="Data member">

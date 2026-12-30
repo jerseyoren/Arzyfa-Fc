@@ -89,7 +89,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/pe
                     {event.games.length > 0 ? `Skor: ${event.games.length} laga` : "Isi skor"}
                   </Link>
                 )}
-                {status === "completed" && (
+                {status !== "cancelled" && (
                   <Link
                     href={`/admin/pertandingan/${event.id}/absensi`}
                     className={`rounded-full px-3 py-1.5 text-xs font-bold ${attendanceCount > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}

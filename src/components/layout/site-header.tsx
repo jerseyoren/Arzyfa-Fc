@@ -19,7 +19,7 @@ export function SiteHeader() {
       <Container className="flex h-[72px] items-center justify-between gap-6">
         <Logo />
 
-        <nav aria-label="Navigasi utama" className="hidden h-full md:block">
+        <nav aria-label="Navigasi utama" className="hidden h-full xl:block">
           <ul className="flex h-full items-stretch gap-8">
             {mainNav.map((item) => (
               <li key={item.href} className="flex">
@@ -48,7 +48,7 @@ export function SiteHeader() {
           </div>
           <button
             type="button"
-            className="inline-flex size-11 items-center justify-center text-paper md:hidden"
+            className="inline-flex size-11 items-center justify-center text-paper xl:hidden"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
@@ -62,7 +62,7 @@ export function SiteHeader() {
       </Container>
 
       {menuOpen && (
-        <nav id="mobile-menu" aria-label="Navigasi seluler" className="border-t border-night-line md:hidden">
+        <nav id="mobile-menu" aria-label="Navigasi seluler" className="border-t border-night-line xl:hidden">
           <Container className="flex flex-col py-2">
             {mainNav.map((item) => (
               <Link
