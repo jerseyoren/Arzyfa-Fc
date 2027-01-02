@@ -3,6 +3,7 @@ import { AdminPageHeader, Badge, EmptyState, FilterTabs, ageFrom, formatDateTime
 import { requireAdmin } from "@/lib/auth/admin";
 import { positionLabels, registrationStatusLabels } from "@/lib/labels";
 import { formatRupiah, jerseyTypeLabels, paymentStatusLabels, paymentTone, type JerseyType, type PaymentStatus } from "@/lib/membership";
+import { registrationCode } from "@/lib/whatsapp";
 import type { FootballPosition, RegistrationStatus } from "@/types/domain";
 
 // Admin pages check the login on every request: allowed to wait (not instant).
@@ -22,7 +23,7 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
     supabase
       .from("registrations")
       .select(
-        "id, full_name, birth_date, city, position, status, photo_path, created_at, category_name, renewal_member_code, total_amount, payment_status, jersey_type, jersey_size, jersey_name, jersey_number",
+        "id, full_name, birth_date, city, position, status, photo_path, created_at, category_name, renewal_member_code, total_amount, payment_status, payment_test, jersey_type, jersey_size, jersey_name, jersey_number",
       )
       .eq("status", status)
       .order("created_at", { ascending: status === "pending" })
@@ -96,10 +97,11 @@ export default async function RegistrationsPage({ searchParams }: PageProps<"/ad
                       {row.category_name && <span className="ml-2 text-sm font-normal text-brand-text">{row.category_name}</span>}
                     </p>
                     <p className="truncate text-sm text-mute">{details}</p>
+                    <p className="text-xs text-mute">Kode {registrationCode(row.id)}</p>
                   </div>
                   <div className="text-right text-sm">
                     {row.total_amount != null && <p className="font-semibold tabular-nums">{formatRupiah(row.total_amount)}</p>}
-                    <Badge tone={paymentTone(payment)}>{paymentStatusLabels[payment]}</Badge>
+                    <Badge tone={row.payment_test ? "danger" : paymentTone(payment)}>{paymentStatusLabels[payment]}{row.payment_test && " (uji coba)"}</Badge>
                     <p className="mt-1 hidden text-xs text-mute sm:block">{formatDateTime(row.created_at)}</p>
                   </div>
                 </Link>

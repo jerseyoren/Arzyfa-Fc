@@ -12,7 +12,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from("registrations")
     .select(
-      "created_at, full_name, whatsapp, season, category_name, renewal_member_code, jersey_type, jersey_size, jersey_name, jersey_number, amount, service_fee, total_amount, payment_method, payment_methods(label), payment_status, paid_at, status",
+      "created_at, full_name, whatsapp, season, category_name, renewal_member_code, jersey_type, jersey_size, jersey_name, jersey_number, amount, service_fee, total_amount, payment_method, payment_methods(label), payment_status, payment_test, paid_at, status",
     )
     .order("created_at", { ascending: true })
     .limit(5000);
@@ -56,7 +56,7 @@ export async function GET() {
     row.service_fee ?? "",
     row.total_amount ?? "",
     (row.payment_methods as unknown as { label: string } | null)?.label ?? row.payment_method ?? "",
-    paymentStatusLabels[row.payment_status as PaymentStatus] ?? row.payment_status,
+    `${paymentStatusLabels[row.payment_status as PaymentStatus] ?? row.payment_status}${row.payment_test ? " (uji coba)" : ""}`,
     date(row.paid_at),
     registrationStatusLabels[row.status as RegistrationStatus] ?? row.status,
   ]);

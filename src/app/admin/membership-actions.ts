@@ -116,7 +116,7 @@ export async function savePaymentMethod(code: string, formData: FormData): Promi
   return done(`${label} disimpan.`);
 }
 
-/* ---------- Payment status (manual, while online payment isn't active yet) ---------- */
+/* ---------- Payment status (manual, for transfers outside online payment) ---------- */
 
 export async function setPaymentStatus(registrationId: string, paid: boolean): Promise<ActionState> {
   const { supabase } = await requireAdmin();
@@ -124,7 +124,7 @@ export async function setPaymentStatus(registrationId: string, paid: boolean): P
   if (!current) return { ok: false, message: "Pendaftaran tidak ditemukan." };
   const { error } = await supabase
     .from("registrations")
-    .update(paid ? { payment_status: "paid", paid_at: new Date().toISOString() } : { payment_status: "unpaid", paid_at: null })
+    .update(paid ? { payment_status: "paid", paid_at: new Date().toISOString(), payment_test: false } : { payment_status: "unpaid", paid_at: null, payment_url: null, payment_test: false })
     .eq("id", registrationId);
   if (error) return { ok: false, message: `Gagal menyimpan: ${error.message}` };
   refresh();

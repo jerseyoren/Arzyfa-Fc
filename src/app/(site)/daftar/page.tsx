@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { RegistrationForm } from "@/components/registration/registration-form";
 import { Container, DisplayHeading, Kicker } from "@/components/ui/primitives";
 import { getMembershipOffer } from "@/lib/data/membership";
+import { fintarMethod } from "@/lib/payment/fintar";
+import { isPaymentPublic } from "@/lib/payment/registration-payment";
 
 export const metadata: Metadata = {
   title: "Daftar Member",
@@ -11,7 +13,9 @@ export const metadata: Metadata = {
 const steps = ["Pilih kategori & isi data", "Bayar sesuai total", "Admin menyetujui dan memberi nomor member"];
 
 export default async function RegisterPage() {
-  const offer = await getMembershipOffer();
+  const loaded = await getMembershipOffer();
+  // Once online payment is open to everyone, offer only the methods Fintar supports
+  const offer = loaded && isPaymentPublic() ? { ...loaded, methods: loaded.methods.filter((method) => fintarMethod(method.code)) } : loaded;
   const isOpen = Boolean(offer?.settings.registrationOpen && offer.categories.length > 0 && offer.methods.length > 0);
 
   return (

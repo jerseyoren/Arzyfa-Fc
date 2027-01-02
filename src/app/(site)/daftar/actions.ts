@@ -1,11 +1,13 @@
 "use server";
 
 import { loadMembershipOffer } from "@/lib/data/membership";
+import { fintarMethod } from "@/lib/payment/fintar";
+import { canUsePayment } from "@/lib/payment/registration-payment";
 import { detectImageType, validateApplication, type ApplicantSummary, type FieldErrors } from "@/lib/registration";
 import { createPublicServerClient } from "@/lib/supabase/server";
 
 export type RegistrationResult =
-  | { status: "success"; summary: ApplicantSummary; saved: boolean }
+  | { status: "success"; summary: ApplicantSummary; saved: boolean; /** Online payment page, if available */ paymentPath: string | null }
   | { status: "error"; errors: FieldErrors; message?: string };
 
 const text = (formData: FormData, key: string) => {
@@ -89,7 +91,9 @@ export async function submitRegistration(formData: FormData): Promise<Registrati
   }
 
   // 2) Save (status "pending", payment "unpaid"; the price was computed on the server)
+  const registrationId = crypto.randomUUID();
   const insert = await supabase.from("registrations").insert({
+    id: registrationId,
     full_name: data.fullName,
     whatsapp: data.whatsapp,
     birth_date: data.person?.birthDate ?? null,
@@ -128,6 +132,7 @@ export async function submitRegistration(formData: FormData): Promise<Registrati
   return {
     status: "success",
     saved: true,
+    paymentPath: fintarMethod(data.paymentMethod) && (await canUsePayment()) ? `/pembayaran/${registrationId}` : null,
     summary: { name: data.fullName, category: data.categoryName, total: data.total, method: method?.label ?? data.paymentMethod, isRenewal: data.isRenewal },
   };
 }

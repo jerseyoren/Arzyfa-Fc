@@ -4,6 +4,7 @@ import { AdminPageHeader, Badge, Card, ageFrom, formatDate, formatDateTime } fro
 import { requireAdmin } from "@/lib/auth/admin";
 import { footLabels, positionLabels, registrationStatusLabels } from "@/lib/labels";
 import { formatRupiah, jerseyTypeLabels, paymentStatusLabels, paymentTone, type JerseyType, type PaymentStatus } from "@/lib/membership";
+import { registrationCode } from "@/lib/whatsapp";
 import type { DominantFoot, FootballPosition, RegistrationStatus } from "@/types/domain";
 import { PaymentToggle } from "./payment-toggle";
 import { RegistrationActions } from "./registration-actions";
@@ -63,6 +64,7 @@ export default async function RegistrationDetailPage({ params }: PageProps<"/adm
           ["Kaki dominan", registration.dominant_foot ? footLabels[registration.dominant_foot as DominantFoot] : "–"],
           ["Alasan bergabung", registration.reason || "–"],
         ] as Array<[string, string]>)),
+    ["Kode pendaftaran", registrationCode(registration.id)],
     ["Dikirim", formatDateTime(registration.created_at)],
   ];
 
@@ -75,6 +77,7 @@ export default async function RegistrationDetailPage({ params }: PageProps<"/adm
         back={{ href: `/admin/pendaftaran?status=${status}`, label: "Daftar pendaftaran" }}
         action={
           <div className="flex gap-2">
+            {registration.payment_test && <Badge tone="danger">Uji coba, bukan uang asli</Badge>}
             {registration.category_name && <Badge tone={paymentTone(payment)}>{paymentStatusLabels[payment]}</Badge>}
             <Badge tone={status === "pending" ? "warning" : status === "approved" ? "success" : "danger"}>{registrationStatusLabels[status]}</Badge>
           </div>
@@ -110,6 +113,7 @@ export default async function RegistrationDetailPage({ params }: PageProps<"/adm
                   ["Total", total],
                   ["Metode", (methodResult.data as { label: string } | null)?.label ?? registration.payment_method ?? "–"],
                   ["Status bayar", `${paymentStatusLabels[payment]}${registration.paid_at ? ` · ${formatDateTime(registration.paid_at)}` : ""}`],
+                  ...(registration.payment_order_id ? ([["ID pembayaran", `${registration.payment_order_id}${registration.payment_test ? " (Sandbox)" : ""}`]] as Array<[string, string]>) : []),
                 ]}
               />
               <PaymentToggle registrationId={registration.id} paid={payment === "paid"} total={total} />

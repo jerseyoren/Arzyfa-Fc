@@ -169,7 +169,7 @@ export function RegistrationForm({ offer }: { offer: MembershipOffer }) {
         } catch {
           // sessionStorage blocked (e.g. private mode): the confirmation page will still show a message
         }
-        router.push("/daftar/berhasil");
+        router.push(result.paymentPath ?? "/daftar/berhasil");
       } catch {
         setFormMessage("Gagal mengirim formulir. Periksa koneksi internet lalu coba lagi.");
       }

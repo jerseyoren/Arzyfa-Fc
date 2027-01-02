@@ -51,7 +51,7 @@ export default async function MembershipSettingsPage() {
           <div>
             <h2 className="font-display text-3xl uppercase">Metode & biaya layanan</h2>
             <p className="mt-1 text-sm text-mute">
-              Biaya layanan ditanggung pendaftar dan ditambahkan ke total. Sesuaikan dengan tarif di dashboard Midtrans kamu:
+              Biaya layanan ditanggung pendaftar dan ditambahkan ke total. Sesuaikan dengan tarif di penyedia pembayaran:
               biaya = (harga × persen) + biaya tetap.
             </p>
           </div>
